@@ -16,7 +16,6 @@ import {
   type ChatSessionUpdate,
 } from "./chat-session.ts";
 import { sessionStatusRegistry } from "../session-status-registry.ts";
-import { findPiColumn, findUnusedColumn } from "../webview-columns.ts";
 import { closedEditors } from "../reopen-closed-editor.ts";
 
 export { type ChatSessionUpdate } from "./chat-session.ts";
@@ -116,16 +115,11 @@ export async function openChatPanel(
   const panelId = opts.panelId ?? randomUUID();
   const panel =
     opts.panel ??
-    vscode.window.createWebviewPanel(
-      CHAT_VIEW_TYPE,
-      CHAT_PANEL_TITLE,
-      findPiColumn() ?? findUnusedColumn() ?? vscode.ViewColumn.Beside,
-      {
-        enableScripts: true,
-        retainContextWhenHidden: true,
-        enableFindWidget: true,
-      },
-    );
+    vscode.window.createWebviewPanel(CHAT_VIEW_TYPE, CHAT_PANEL_TITLE, vscode.ViewColumn.Active, {
+      enableScripts: true,
+      retainContextWhenHidden: true,
+      enableFindWidget: true,
+    });
   if (opts.panel) panel.webview.options = { enableScripts: true };
   panel.iconPath = {
     light: vscode.Uri.joinPath(opts.extensionUri, "assets", "logo-light.svg"),
