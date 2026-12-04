@@ -26,7 +26,6 @@ export async function createNewTerminal(options: {
   if (!piPath) return undefined;
 
   const cwd = options.cwd ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const viewColumn = findPiColumn() ?? findUnusedColumn() ?? vscode.ViewColumn.Beside;
 
   const piArgs = createPiShellArgs({
     extensionUri: options.extensionUri,
@@ -52,7 +51,7 @@ export async function createNewTerminal(options: {
   const terminal = vscode.window.createTerminal({
     shellPath: piPath,
     shellArgs: piArgs,
-    location: { viewColumn },
+    location: { viewColumn: vscode.ViewColumn.Active },
     isTransient: true,
     cwd,
     env,
@@ -64,39 +63,4 @@ export async function createNewTerminal(options: {
   piTerminals.add(terminal);
 
   return terminal;
-}
-
-/**
- * Tabs don't expose the underlying `vscode.Terminal` object, so the only way
- * to correlate a tab with one of our terminals is by matching the tab's
- * current label against the current `name` of a tracked pi terminal (kept in
- * sync by VS Code as pi's live title changes).
- */
-function findPiColumn(): vscode.ViewColumn | undefined {
-  const ourNames = new Set(
-    vscode.window.terminals
-      .filter(isPiTerminal)
-      .map((terminal) => terminal.name)
-      .filter((name) => name !== ""),
-  );
-  if (ourNames.size === 0) return undefined;
-  for (const group of vscode.window.tabGroups.all) {
-    for (const tab of group.tabs) {
-      if (tab.input instanceof vscode.TabInputTerminal && ourNames.has(tab.label)) {
-        return group.viewColumn;
-      }
-    }
-  }
-  return undefined;
-}
-
-function findUnusedColumn(): vscode.ViewColumn | undefined {
-  const used = new Set<vscode.ViewColumn>();
-  for (const group of vscode.window.tabGroups.all) {
-    if (group.viewColumn !== undefined && group.tabs.length > 0) used.add(group.viewColumn);
-  }
-  for (let column = vscode.ViewColumn.One; column <= vscode.ViewColumn.Nine; column++) {
-    if (!used.has(column)) return column;
-  }
-  return undefined;
 }
