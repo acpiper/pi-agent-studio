@@ -124,11 +124,7 @@ function updateSearchBarVisibility() {
     if (searchVisible) btn.classList.add('search-active');
     else btn.classList.remove('search-active');
   }
-  if (searchVisible) {
-    bindSearchInput();
-    var input = document.getElementById('search-input');
-    if (input) { input.focus(); input.select(); }
-  }
+  if (searchVisible) bindSearchInput();
 }
 
 function toggleSearch() {
@@ -142,6 +138,10 @@ function toggleSearch() {
     if (hadQuery) sendSearch('');
   }
   updateSearchBarVisibility();
+  if (searchVisible) {
+    var searchInput = document.getElementById('search-input');
+    if (searchInput) { searchInput.focus(); searchInput.select(); }
+  }
 }
 
 function onDirChange() {
