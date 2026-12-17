@@ -2,12 +2,27 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
-## [Unreleased]
+## [1.4.2] - 2026-12-17
+
+- **Release on merge**: a merge to `main` now builds the `.vsix` and publishes a GitHub release and `v<version>` tag with the matching CHANGELOG section as notes. Releases are no longer published to the VS Code Marketplace or Open VSX, and the `pnpm release` script is gone; the release fails if the CHANGELOG has no section for the version.
+
+## [1.4.1] - 2026-12-17
 
 - **Thinking text size**: thinking blocks in the webview chat now use the chat font size instead of a smaller one.
 - **Keep thinking expanded**: new `pi-agent-studio.chatAutoCollapseThinking` setting (default `true`); set it to `false` to keep thinking blocks open after thinking finishes.
 - **Work summary text size**: the "N Turns · Worked for …" summary line in the webview chat now uses the chat font size instead of a smaller one.
 - **Keep work summary expanded**: new `pi-agent-studio.chatAutoCollapseWork` setting (default `true`); set it to `false` to keep the summary of a finished response expanded.
+- **Pi survives extension host restarts**: the bridge writes its URL and token to a file under the workspace storage, and the bundled bridge re-reads it on every request. Pi processes that outlive the extension host (or a `bridgeSocket` change) keep their `vscode_*` tools without a restart (PR #14).
+- **Open new pi tabs in the focused group**: the chat panel, terminal and settings panel open in the active editor group instead of the first group that holds a pi tab.
+- **Sessions search keeps focus**: the Sessions view no longer moves focus to the search box on each refresh, so renaming a session or tab no longer loses the rename input.
+- **Chat panel title follows the session name**: the panel title and toolbar update when pi renames the session (including `/name`), and a restored panel shows the session name at once.
+- **Chat panels restore in their editor group**: after a window reload, each chat panel reopens in its original editor group and position instead of one column.
+- **Reopen closed chats**: new `Pi: Reopen Closed Editor or Chat` command bound to `Cmd+Shift+T` (`Ctrl+Shift+T` on Windows/Linux) reopens a closed chat panel, or the last closed editor; a focused terminal keeps the VS Code binding.
+- **Faster Sessions view**: the Sessions view re-reads only the session files that changed, which removes the high CPU use on large session histories.
+- **Wide chat mode**: new `pi-agent-studio.chatWideMode` setting (default `false`); set it to `true` to let the chat use the full width of the view instead of 920 px.
+- **Messages show at full height**: long messages in the webview chat no longer get an inner scrollbar or a "Show more" button; tool results keep their height limit.
+- **Composer fixes**: the first newline key press now shows the new line, the caret stays visible in a tall input, and paste replaces the selected text.
+- **Mermaid after hidden reload**: Mermaid diagrams now render when a chat is shown after a reload in a hidden panel or sidebar.
 
 ## [1.4.0] - 2026-10-08
 
