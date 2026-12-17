@@ -69,6 +69,8 @@ export interface BridgeConfig {
   url?: string;
   socketPath?: string;
   token: string;
+  /** Stable per-workspace JSON file holding the current endpoint + token; pi re-reads it per request. */
+  endpointFile?: string;
 }
 
 export interface RpcRequest {

@@ -1,12 +1,16 @@
 import http from "node:http";
 import path from "node:path";
+import { resolveBridgeEndpoint } from "./bridge-endpoint.js";
 
 export default function (pi) {
-  const bridgeUrl = process.env.PI_VSCODE_BRIDGE_URL;
-  const bridgeSocket = process.env.PI_VSCODE_BRIDGE_SOCKET;
-  const bridgeToken = process.env.PI_VSCODE_BRIDGE_TOKEN;
+  const initialEndpoint = resolveBridgeEndpoint();
+  const hasEndpointFile = !!process.env.PI_VSCODE_BRIDGE_FILE;
 
-  if ((!bridgeUrl && !bridgeSocket) || !bridgeToken) return;
+  if (
+    !hasEndpointFile &&
+    ((!initialEndpoint.url && !initialEndpoint.socketPath) || !initialEndpoint.token)
+  )
+    return;
 
   const statusBarEnabled = process.env.PI_VSCODE_STATUS_BAR !== "0";
   const disabledTools = (() => {
@@ -29,6 +33,14 @@ export default function (pi) {
   let lastStatusKey;
 
   const callBridge = async (method, params = {}) => {
+    const {
+      url: bridgeUrl,
+      socketPath: bridgeSocket,
+      token: bridgeToken,
+    } = resolveBridgeEndpoint();
+    if ((!bridgeUrl && !bridgeSocket) || !bridgeToken) {
+      throw new Error("VS Code bridge endpoint is not available");
+    }
     const body = JSON.stringify({ method, params });
     const headers = {
       "content-type": "application/json",
