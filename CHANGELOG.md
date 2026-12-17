@@ -2,6 +2,10 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [1.4.4] - 2026-12-17
+
+- **Dependabot ignores `@types/vscode`**: Dependabot no longer proposes `@types/vscode` bumps. The package is pinned to the `engines.vscode` floor, and packaging fails when it is newer.
+
 ## [1.4.3] - 2026-12-17
 
 - **CI on pull requests**: every pull request now runs lint, typecheck and packaging, and the built `.vsix` is kept as a workflow artifact. The release job still runs only on a push to `main`. A pull request can merge only when the `build` check passes.
