@@ -51,6 +51,7 @@ import {
   getSendShortcut,
   setSendShortcut,
   setWideMode,
+  setAutoCollapseThinking,
   getModelIcon,
   modelIconHtml,
   serializeRichInput,
@@ -1582,6 +1583,9 @@ window.addEventListener("message", function (e: MessageEvent) {
       break;
     case "wideMode":
       setWideMode(d.value);
+      break;
+    case "autoCollapseThinking":
+      setAutoCollapseThinking(d.value);
       break;
     case "commands":
       commands.length = 0;

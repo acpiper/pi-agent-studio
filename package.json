@@ -442,6 +442,11 @@
           "default": false,
           "description": "%pi.config.chatWideMode.desc%"
         },
+        "pi-agent-studio.chatAutoCollapseThinking": {
+          "type": "boolean",
+          "default": true,
+          "description": "%pi.config.chatAutoCollapseThinking.desc%"
+        },
         "pi-agent-studio.chatSendShortcut": {
           "type": "string",
           "default": "enter",

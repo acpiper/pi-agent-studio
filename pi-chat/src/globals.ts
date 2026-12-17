@@ -80,6 +80,14 @@ export function setSendShortcut(v: string | undefined): void {
   sendShortcut = v;
 }
 
+let autoCollapseThinking = true;
+export function getAutoCollapseThinking(): boolean {
+  return autoCollapseThinking;
+}
+export function setAutoCollapseThinking(v: unknown): void {
+  autoCollapseThinking = v !== false;
+}
+
 export function setWideMode(v: unknown): void {
   document.documentElement.classList.toggle("wide", v === true);
 }

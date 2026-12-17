@@ -137,6 +137,7 @@ export async function openChatPanel(
     chatCfg.get<string>("chatSendShortcut"),
     opts.cwd ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     chatCfg.get<boolean>("chatWideMode"),
+    chatCfg.get<boolean>("chatAutoCollapseThinking"),
   );
 
   let disposed = false;
@@ -162,6 +163,13 @@ export async function openChatPanel(
         value: cfg.get<boolean>("chatWideMode") ?? false,
       });
     }
+    if (e.affectsConfiguration("pi-agent-studio.chatAutoCollapseThinking")) {
+      const cfg = vscode.workspace.getConfiguration("pi-agent-studio");
+      panel.webview.postMessage({
+        type: "autoCollapseThinking",
+        value: cfg.get<boolean>("chatAutoCollapseThinking") ?? true,
+      });
+    }
     if (
       e.affectsConfiguration("pi-agent-studio.language") ||
       e.affectsConfiguration("pi-agent-studio.chatMermaidTheme")
@@ -178,6 +186,7 @@ export async function openChatPanel(
         cfg.get<string>("chatSendShortcut"),
         opts.cwd ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
         cfg.get<boolean>("chatWideMode"),
+        cfg.get<boolean>("chatAutoCollapseThinking"),
       );
     }
   });

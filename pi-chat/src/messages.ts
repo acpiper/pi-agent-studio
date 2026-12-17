@@ -40,6 +40,7 @@ import {
   currentAssistant,
   setCurrentAssistant,
   autoScroll,
+  getAutoCollapseThinking,
 } from "./globals";
 import { showRewindConfirm, tipBtn } from "./rewind";
 import { enhance } from "./enhance";
@@ -285,7 +286,7 @@ function collapseThinking() {
     const b = currentAssistant.blocks[i];
     if (b && b.type === "thinking") {
       b.el.classList.remove("is-running");
-      if (!b.el._userToggled) b.el.removeAttribute("open");
+      if (getAutoCollapseThinking() && !b.el._userToggled) b.el.removeAttribute("open");
     }
   }
 }
