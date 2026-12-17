@@ -39,7 +39,6 @@ import {
   renderQueue,
   currentAssistant,
   setCurrentAssistant,
-  autoScroll,
   getAutoCollapseThinking,
   getAutoCollapseWork,
 } from "./globals";
@@ -727,22 +726,6 @@ export function formatToolSummary(name: string, args: any): string {
     if (args.limit != null) s += " " + t("limit {0}", args.limit);
   } else if (name === "todo") {
     s = toolStr(args.action) || "...";
-  } else if (name === "subagent") {
-    if (args && args.tasks && args.tasks.length) {
-      s =
-        t("parallel") +
-        " \u00b7 " +
-        args.tasks.length +
-        (args.tasks.length > 1 ? " " + t("tasks") : " " + t("task"));
-    } else if (args && args.agent) {
-      s = args.agent;
-      let ttl = args.title ? String(args.title) : "";
-      if (!ttl && args.task)
-        ttl = args.task.length > 60 ? args.task.slice(0, 60) + "\u2026" : args.task;
-      if (ttl) s += " \u00b7 " + ttl;
-    } else {
-      s = t("subagent");
-    }
   } else if (name === "questionnaire") {
     const qs = args && Array.isArray(args.questions) ? args.questions.length : 0;
     if (qs > 0) s = String(qs) + (qs > 1 ? " " + t("questions") : " " + t("question"));
@@ -797,7 +780,6 @@ export function finalizeToolCall(ci: number, toolCall: any) {
       b.name = toolCall.name;
       b.nameEl.textContent = toolDisplayName(b.name);
       b.el.classList.toggle("is-mcp", isMcpTool(b.name));
-      if (b.name === "subagent") b.el.classList.add("is-subagent");
     }
     if (toolCall.id) {
       b.toolCallId = toolCall.id;
@@ -823,8 +805,7 @@ export function finalizeToolCall(ci: number, toolCall: any) {
           while (wlines.length && wlines[wlines.length - 1] === "") wlines.pop();
           b._writeLineCount = wlines.length;
         }
-      } else if (b.name === "subagent") b.argsEl.textContent = "";
-      else setClamped(b.argsEl, b.argsText);
+      } else setClamped(b.argsEl, b.argsText);
     }
     applyToolSummary(b, b.name, args);
     applyToolFileTarget(b, b.name, args);
@@ -899,7 +880,6 @@ export function startToolExecution(ev: any) {
     b.name = ev.toolName;
     if (b.nameEl) b.nameEl.textContent = toolDisplayName(b.name);
     if (b.nameEl) b.el.classList.toggle("is-mcp", isMcpTool(b.name));
-    if (b.name === "subagent") b.el.classList.add("is-subagent");
   }
   b.el._block = b;
   if (b.statusEl) {
@@ -909,11 +889,10 @@ export function startToolExecution(ev: any) {
   if (ev.args !== undefined && ev.args !== null && b.argsEl && !b.argsText) {
     b.argsText = typeof ev.args === "string" ? ev.args : JSON.stringify(ev.args, null, 2);
     b._anode = null;
-    if (b.name !== "subagent") setClamped(b.argsEl, b.argsText);
+    setClamped(b.argsEl, b.argsText);
   }
   applyToolSummary(b, b.name, ev.args);
   applyToolFileTarget(b, b.name, ev.args);
-  if (b.name === "subagent" && !b.el._userToggled) b.el.setAttribute("open", "");
   scheduleScroll();
 }
 
@@ -922,12 +901,6 @@ export function updateToolExecution(ev: any) {
   if (!b || !b.resultEl) return;
   const pr = ev.partialResult;
   if (!pr) return;
-  if (b.name === "subagent" && pr.details) {
-    renderSubagentResult(b, pr.details);
-    if (!b.el._userToggled) b.el.setAttribute("open", "");
-    scheduleScroll();
-    return;
-  }
   if (pr.content) {
     const txt = extractToolResultText(pr.content);
     if (txt) setClamped(b.resultEl, txt);
@@ -945,19 +918,6 @@ export function endToolExecution(ev: any) {
   }
   if (ev.isError) b.el.classList.add("is-error");
   const r = ev.result;
-  if (b.name === "subagent" && r && r.details) {
-    renderSubagentResult(b, r.details);
-    if (!ev.isError && subagentDetailsHasError(r.details)) {
-      if (b.statusEl) {
-        b.statusEl.textContent = "";
-        b.statusEl.classList.remove("is-running");
-      }
-      b.el.classList.add("is-error");
-    }
-    if (!b.el._userToggled) b.el.removeAttribute("open");
-    scheduleScroll();
-    return;
-  }
   if (b.name === "edit" && !ev.isError && r && r.details && typeof r.details.diff === "string") {
     b.el.classList.add("is-diff");
     renderToolDiff(b.resultEl, r.details.diff);
@@ -1019,55 +979,6 @@ export function endToolExecution(ev: any) {
   }
   if (!b.el._userToggled) b.el.removeAttribute("open");
   scheduleScroll();
-}
-
-// ---- subagent rendering ----
-export function getDisplayItems(messages: any[]): any[] {
-  const items: any[] = [];
-  for (let i = 0; i < messages.length; i++) {
-    const msg = messages[i];
-    if (msg.role === "assistant") {
-      const content = msg.content;
-      if (Array.isArray(content)) {
-        for (let j = 0; j < content.length; j++) {
-          const part = content[j];
-          if (part.type === "toolCall")
-            items.push({ type: "toolCall", name: part.name, args: part.arguments });
-        }
-      }
-    }
-  }
-  return items;
-}
-
-export function getFinalOutput(messages: any[]): string {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const msg = messages[i];
-    if (msg.role === "assistant") {
-      const content = msg.content;
-      if (Array.isArray(content)) {
-        for (let j = 0; j < content.length; j++) {
-          const part = content[j];
-          if (part.type === "text") return part.text;
-        }
-      }
-    }
-  }
-  return "";
-}
-
-export function formatUsage(usage: any, model?: string): string {
-  if (!usage) return "";
-  const parts: string[] = [];
-  if (usage.turns) parts.push(usage.turns + " turn" + (usage.turns > 1 ? "s" : ""));
-  if (usage.input) parts.push("\u2191" + formatTokens(usage.input));
-  if (usage.output) parts.push("\u2193" + formatTokens(usage.output));
-  if (usage.cacheRead) parts.push("R" + formatTokens(usage.cacheRead));
-  if (usage.cacheWrite) parts.push("W" + formatTokens(usage.cacheWrite));
-  if (usage.cost) parts.push("$" + usage.cost.toFixed(4));
-  if (usage.contextTokens) parts.push("ctx:" + formatTokens(usage.contextTokens));
-  if (model) parts.push(model);
-  return parts.join(" ");
 }
 
 export function computeCacheHitPct(usage: any): number | null {
@@ -1173,223 +1084,6 @@ export function seedCacheBaseline(list: any[]) {
     rebuildCtxRingTooltip();
     break;
   }
-}
-
-export function aggregateUsage(results: any[]): any {
-  const total: any = {
-    input: 0,
-    output: 0,
-    cacheRead: 0,
-    cacheWrite: 0,
-    cost: 0,
-    contextTokens: 0,
-    turns: 0,
-  };
-  for (let i = 0; i < results.length; i++) {
-    const r = results[i];
-    total.input += r.usage.input;
-    total.output += r.usage.output;
-    total.cacheRead += r.usage.cacheRead;
-    total.cacheWrite += r.usage.cacheWrite;
-    total.cost += r.usage.cost;
-    total.turns += r.usage.turns;
-  }
-  return total;
-}
-
-export function subagentDetailsHasError(details: any): boolean {
-  if (!details || !details.results) return false;
-  for (let i = 0; i < details.results.length; i++) {
-    if (isFailedSubagent(details.results[i])) return true;
-  }
-  return false;
-}
-
-export function isFailedSubagent(r: any): boolean {
-  if (!r) return false;
-  if (r.exitCode === -1) return false;
-  return r.exitCode !== 0 || r.stopReason === "error" || r.stopReason === "aborted";
-}
-
-export function subagentTitle(r: any): string {
-  if (r && r.title) return String(r.title);
-  if (r && r.task) return r.task.length > 60 ? r.task.slice(0, 60) + "\u2026" : r.task;
-  return "";
-}
-
-function renderSubMd(target: HTMLElement, text: string) {
-  (target as any)._piMd = text;
-  try {
-    target.innerHTML = md.render(text);
-  } catch {
-    target.textContent = text;
-    return;
-  }
-  void enhance(target);
-}
-
-function renderAgentBody(parent: HTMLElement, r: any): string {
-  const failed = isFailedSubagent(r);
-  const usageStr = formatUsage(r.usage, r.model);
-  if (usageStr) {
-    const uDiv = el("div", "sub-usage");
-    const usageStats = formatUsage(r.usage, undefined);
-    if (usageStats)
-      uDiv.appendChild(document.createTextNode(usageStats + (r.model ? " \u00b7 " : "")));
-    if (r.model) {
-      const mSpan = el("span", "sub-usage-model");
-      mSpan.textContent = r.model;
-      uDiv.appendChild(mSpan);
-    }
-    parent.appendChild(uDiv);
-  }
-  if (r && r.task) {
-    const tLabel = el("div", "sub-section-label");
-    tLabel.textContent = t("Task");
-    parent.appendChild(tLabel);
-    const tBody = el("div", "sub-task-text sub-md text-block");
-    renderSubMd(tBody, r.task);
-    parent.appendChild(tBody);
-  }
-  const items = getDisplayItems(r.messages || []);
-  const callItems: any[] = [];
-  for (let i = 0; i < items.length; i++) {
-    if (items[i].type === "toolCall") callItems.push(items[i]);
-  }
-  const hasCalls = callItems.length > 0;
-  if (hasCalls) {
-    const sLabel = el("div", "sub-section-label");
-    sLabel.textContent = t("Steps");
-    parent.appendChild(sLabel);
-    for (let i = 0; i < callItems.length; i++) {
-      const cdiv = el("div", "sub-toolcall");
-      const tcName = callItems[i].name || "";
-      let tcSum = formatToolSummary(tcName, callItems[i].args);
-      if (!tcSum) {
-        const astr = JSON.stringify(callItems[i].args || {});
-        tcSum = astr.length > 50 ? astr.slice(0, 50) + "\u2026" : astr;
-      }
-      cdiv.appendChild(document.createTextNode("\u2192 "));
-      const tcNameSpan = el("span", "sub-toolcall-name");
-      tcNameSpan.textContent = tcName;
-      cdiv.appendChild(tcNameSpan);
-      cdiv.appendChild(document.createTextNode(" " + tcSum));
-      parent.appendChild(cdiv);
-    }
-  }
-  if (failed && r.errorMessage) {
-    const errDiv = el("div", "sub-error");
-    errDiv.textContent = t("Error: {0}", r.errorMessage);
-    parent.appendChild(errDiv);
-  }
-  const final = r && r.exitCode === -1 ? "" : getFinalOutput(r.messages || []);
-  if (final) {
-    const fLabel = el("div", "sub-section-label");
-    fLabel.textContent = t("Result");
-    parent.appendChild(fLabel);
-    const mdDiv = el("div", "sub-final sub-md text-block");
-    renderMarkdown(mdDiv, final.trim());
-    parent.appendChild(mdDiv);
-  } else if (!failed && !hasCalls && !(r && r.task)) {
-    const empty = el("div", "sub-empty");
-    empty.textContent = r && r.exitCode === -1 ? t("(running…)") : t("(no output)");
-    parent.appendChild(empty);
-  }
-  return usageStr;
-}
-
-export function renderSubagentResult(b: any, details: any) {
-  if (!b || !b.resultEl) return;
-  (b.resultEl as any)._piMd = null;
-  if (!details || !details.results || !details.results.length) return;
-  const results = details.results;
-  const wrap = el("div", "subagent-wrap");
-  if (details.mode === "single" && results.length === 1) {
-    const r = results[0];
-    const body = el("div", "subagent-body");
-    renderAgentBody(body, r);
-    wrap.appendChild(body);
-    if (b.summaryEl) {
-      setToolSummaryText(
-        b.summaryEl,
-        r.agent + (subagentTitle(r) ? " \u00b7 " + subagentTitle(r) : ""),
-      );
-    }
-  } else if (details.mode === "parallel") {
-    let running = 0,
-      done = 0,
-      fail = 0;
-    for (let di = 0; di < results.length; di++) {
-      if (results[di].exitCode === -1) running++;
-      else {
-        done++;
-        if (isFailedSubagent(results[di])) fail++;
-      }
-    }
-    const pic = running > 0 ? "\u23f3" : fail > 0 ? "\u25d0" : "\u2713";
-    for (let ri = 0; ri < results.length; ri++) {
-      const sr = results[ri];
-      const sric = sr.exitCode === -1 ? "\u23f3" : sr.exitCode === 0 ? "\u2713" : "\u2717";
-      const sdet = document.createElement("details");
-      sdet.className = "sub-task";
-      if (isFailedSubagent(sr)) sdet.classList.add("is-failed");
-      if (sr.exitCode === -1) sdet.setAttribute("open", "");
-      const shead = document.createElement("summary");
-      shead.className = "sub-task-head";
-      const sicon = el("span", "sub-task-icon");
-      sicon.textContent = sric;
-      const sname = el("span", "sub-task-agent");
-      sname.textContent = sr.agent;
-      shead.appendChild(sicon);
-      shead.appendChild(sname);
-      if (subagentTitle(sr)) {
-        const stitle = el("span", "sub-task-title");
-        stitle.textContent = " \u00b7 " + subagentTitle(sr);
-        shead.appendChild(stitle);
-      }
-      const sstatus = el("span", "sub-task-status");
-      sstatus.textContent =
-        sr.exitCode === -1 ? t("running") : isFailedSubagent(sr) ? t("failed") : t("done");
-      shead.appendChild(sstatus);
-      sdet.appendChild(shead);
-      const sbody = el("div", "sub-task-body");
-      renderAgentBody(sbody, sr);
-      sdet.appendChild(sbody);
-      wrap.appendChild(sdet);
-    }
-    const tu = aggregateUsage(results);
-    const tus = formatUsage(tu);
-    if (tus) {
-      const tud = el("div", "sub-total");
-      tud.textContent = t("Total: {0}", tus);
-      wrap.appendChild(tud);
-    }
-    if (b.summaryEl) {
-      setToolSummaryText(
-        b.summaryEl,
-        pic +
-          " " +
-          t("parallel") +
-          " \u00b7 " +
-          done +
-          "/" +
-          results.length +
-          (running > 0
-            ? " " + t("running")
-            : fail > 0
-              ? " (" + t("{0} failed", fail) + ")"
-              : " " + t("done")),
-      );
-    }
-  } else {
-    return;
-  }
-  const oldTop = b.resultEl.scrollTop;
-  const stick = autoScroll || oldTop + b.resultEl.clientHeight >= b.resultEl.scrollHeight - 4;
-  b.resultEl.textContent = "";
-  b.resultEl.appendChild(wrap);
-  if (stick) b.resultEl.scrollTop = b.resultEl.scrollHeight;
-  else b.resultEl.scrollTop = oldTop;
 }
 
 // ---- hydration ----

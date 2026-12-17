@@ -3,7 +3,6 @@ import "./style.css";
 import { vscode } from "./globals";
 import { t } from "./i18n";
 import { renderModelsTab, handleOAuthProgress, setModelsTabActive } from "./tabs/models";
-import { renderAgentsTab } from "./tabs/agents";
 import { renderPromptsTab } from "./tabs/prompts";
 import { renderSkillsTab } from "./tabs/skills";
 import { renderMcpTab } from "./tabs/mcp";
@@ -29,7 +28,6 @@ function initStaticI18n() {
   if (reload) reload.title = t("Reload");
   const labels: Record<string, string> = {
     models: t("Models"),
-    agents: t("Agents"),
     prompts: t("Prompt Templates"),
     skills: t("Skills"),
     mcp: t("MCP Servers"),
@@ -173,7 +171,6 @@ function renderTab(tab: string, data: any) {
 
 const tabRenderers: Record<string, (parent: HTMLElement, data: any) => void> = {
   models: renderModelsTab,
-  agents: renderAgentsTab,
   prompts: renderPromptsTab,
   skills: renderSkillsTab,
   mcp: renderMcpTab,

@@ -4,11 +4,9 @@ import * as vscode from "vscode";
 import {
   BRIDGE_EXTENSION_PATH,
   BTW_EXTENSION_PATH,
-  BUILTIN_AGENTS_DIR,
   PERMISSION_GATE_EXTENSION_PATH,
   QUESTIONNAIRE_EXTENSION_PATH,
   REWIND_CODE_EXTENSION_PATH,
-  SUBAGENT_EXTENSION_PATH,
   TODO_EXTENSION_PATH,
 } from "./constants.ts";
 import { t } from "./i18n.ts";
@@ -155,8 +153,6 @@ export function createPiShellArgs(options: {
     "-e",
     join(options.extensionUri.fsPath, QUESTIONNAIRE_EXTENSION_PATH),
     "-e",
-    join(options.extensionUri.fsPath, SUBAGENT_EXTENSION_PATH),
-    "-e",
     join(options.extensionUri.fsPath, BTW_EXTENSION_PATH),
     "-e",
     join(options.extensionUri.fsPath, PERMISSION_GATE_EXTENSION_PATH),
@@ -178,25 +174,18 @@ export function createPiShellArgs(options: {
 
 export function createPiEnvironment(
   bridgeConfig: BridgeConfig | undefined,
-  extensionUri?: vscode.Uri,
-): Record<string, string> | undefined {
-  if (!bridgeConfig && !extensionUri) return undefined;
+): Record<string, string> {
   const config = vscode.workspace.getConfiguration("pi-agent-studio");
   const statusBar = config.get<boolean>("statusBar") ?? true;
   const disabledTools = config.get<string[]>("disabledTools") ?? [];
   const permissionMode = config.get<string>("permission.mode") ?? "AskForApproval";
   const dangerousPatterns = config.get<string[]>("permission.dangerousPatterns") ?? [];
-  const mcpEnabled = config.get<boolean>("mcp.enabled") ?? false;
   const env: Record<string, string> = {
     PI_VSCODE_STATUS_BAR: statusBar ? "1" : "0",
     PI_VSCODE_DISABLED_TOOLS: JSON.stringify(disabledTools),
     PI_VSCODE_PERMISSION: JSON.stringify({ mode: permissionMode, patterns: dangerousPatterns }),
-    PI_VSCODE_MCP_ENABLED: mcpEnabled ? "1" : "0",
   };
   if (bridgeConfig) Object.assign(env, bridgeEnvVars(bridgeConfig));
-  if (extensionUri) {
-    env.PI_VSCODE_BUILTIN_AGENTS_DIR = join(extensionUri.fsPath, BUILTIN_AGENTS_DIR);
-  }
   return env;
 }
 
@@ -214,8 +203,6 @@ export function createRpcShellArgs(options: {
     join(options.extensionUri.fsPath, TODO_EXTENSION_PATH),
     "-e",
     join(options.extensionUri.fsPath, QUESTIONNAIRE_EXTENSION_PATH),
-    "-e",
-    join(options.extensionUri.fsPath, SUBAGENT_EXTENSION_PATH),
     "-e",
     join(options.extensionUri.fsPath, BTW_EXTENSION_PATH),
     "-e",
@@ -238,12 +225,9 @@ export function createRpcShellArgs(options: {
 }
 
 /** User-provided env overrides (merged over process.env by the spawner). */
-export function createRpcEnvironment(
-  bridgeConfig?: BridgeConfig,
-  extensionUri?: vscode.Uri,
-): Record<string, string> {
+export function createRpcEnvironment(bridgeConfig?: BridgeConfig): Record<string, string> {
   const userEnv =
     vscode.workspace.getConfiguration("pi-agent-studio").get<Record<string, string>>("env") ?? {};
-  const bridgeEnv = createPiEnvironment(bridgeConfig, extensionUri) ?? {};
+  const bridgeEnv = createPiEnvironment(bridgeConfig);
   return { ...userEnv, ...bridgeEnv };
 }
