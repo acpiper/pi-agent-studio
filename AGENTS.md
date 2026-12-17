@@ -13,6 +13,7 @@ This file provides guidance to Code Agent when working with code in this reposit
 - Bridge extensions (`bridge/**/*.ts`) are covered by `pnpm typecheck` via the committed `tsconfig.bridge.json` (`./typecheck.sh [bridge/foo.ts]` for single-file iteration). The config resolves `@earendil-works/pi-tui` / `pi-agent-core` / `typebox` through `paths` to the root `node_modules` (declared as root devDependencies); `pi-coding-agent` / `pi-ai` (incl. the `pi-ai/compat` subpath) resolve from the root `node_modules` normally. No `npm root -g`, no `npx tsc`, no generated throwaway tsconfig. See `pi-extension-typecheck.md`.
 - `pnpm package` (builds + `vsce package --no-dependencies`), `pnpm install-local` (package + install `.vsix` into local VS Code).
 - `pnpm release [major|minor|patch]` — bumps `package.json`, packages, commits, tags, pushes (CI publishes). Add `--local` to publish via `vsce`/`ovsx` from the dev machine.
+- **Every PR bumps `version` in the root `package.json` (semver), relative to the version on its base branch**: major for a breaking change, minor for a new feature (`feat`), patch for a fix (`fix`) or any other change. In a stack, each PR bumps relative to the PR below it.
 - Always run `pnpm fmt` **and** `pnpm typecheck` before finalizing changes.
 
 ## Architecture Overview
