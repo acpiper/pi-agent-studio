@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import * as vscode from "vscode";
 import { resolveEndpoint } from "./bridge/endpoint.ts";
 import { createBridge } from "./bridge/server.ts";
+import { publishBridgeEndpoint } from "./bridge/endpoint-file.ts";
 import type { BridgeConfig } from "./bridge/types.ts";
 import { isAbsolutePath } from "./bridge/utils.ts";
 import { t } from "./i18n.ts";
@@ -58,11 +59,11 @@ async function startBridge(
     );
   }
   bridgeDispose = () => bridge.dispose();
-  const config: BridgeConfig = {
+  const config = await publishBridgeEndpoint(context.storageUri?.fsPath, {
     url: bridge.url,
     socketPath: bridge.socketPath,
     token: bridge.token,
-  };
+  });
   bridgeConfig = config;
   return { config, fellBackReason };
 }
@@ -219,7 +220,12 @@ export async function activate(context: vscode.ExtensionContext) {
     const actual = config.socketPath ?? config.url ?? "a random port";
     const title = fellBackReason
       ? t("Pi bridge: {0} — using {1}.", fellBackReason, actual)
-      : t("Pi bridge restarted on {0} — existing Pi terminals are disconnected.", actual);
+      : config.endpointFile
+        ? t(
+            "Pi bridge restarted on {0} — Pi terminals started before this version are disconnected.",
+            actual,
+          )
+        : t("Pi bridge restarted on {0} — existing Pi terminals are disconnected.", actual);
     if (fellBackReason || previous !== actual) {
       showRestartPrompt(config, title, !!fellBackReason);
     }

@@ -13,6 +13,7 @@ import {
 } from "./constants.ts";
 import { t } from "./i18n.ts";
 import { resolvePiBinary } from "./_resolve.ts";
+import { bridgeEnvVars } from "./bridge/endpoint-file.ts";
 import type { BridgeConfig } from "./bridge/types.ts";
 import {
   createPiGlobalInstallCommand,
@@ -192,11 +193,7 @@ export function createPiEnvironment(
     PI_VSCODE_PERMISSION: JSON.stringify({ mode: permissionMode, patterns: dangerousPatterns }),
     PI_VSCODE_MCP_ENABLED: mcpEnabled ? "1" : "0",
   };
-  if (bridgeConfig) {
-    env.PI_VSCODE_BRIDGE_TOKEN = bridgeConfig.token;
-    if (bridgeConfig.socketPath) env.PI_VSCODE_BRIDGE_SOCKET = bridgeConfig.socketPath;
-    else if (bridgeConfig.url) env.PI_VSCODE_BRIDGE_URL = bridgeConfig.url;
-  }
+  if (bridgeConfig) Object.assign(env, bridgeEnvVars(bridgeConfig));
   if (extensionUri) {
     env.PI_VSCODE_BUILTIN_AGENTS_DIR = join(extensionUri.fsPath, BUILTIN_AGENTS_DIR);
   }

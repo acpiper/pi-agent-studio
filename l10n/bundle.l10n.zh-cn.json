@@ -97,6 +97,7 @@
   "h ago": " 小时前",
   "d ago": " 天前",
   "Pi bridge: {0} — using {1}.": "Pi 桥接：{0} — 正在使用 {1}。",
+  "Pi bridge restarted on {0} — Pi terminals started before this version are disconnected.": "Pi 桥接已在 {0} 上重启 — 本版本之前启动的 Pi 终端已断开连接。",
   "Pi bridge restarted on {0} — existing Pi terminals are disconnected.": "Pi 桥接已在 {0} 上重启 — 现有 Pi 终端已断开连接。",
   "Restart Pi Terminals": "重启 Pi 终端",
   "the configured value is invalid": "配置的值无效",
