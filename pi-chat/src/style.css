@@ -960,7 +960,7 @@ html.wide .app {
 .thinking-block {
   display: flex;
   flex-direction: column;
-  font-size: var(--chat-fs-12);
+  font-size: var(--chat-fs);
 }
 .thinking-block > summary {
   cursor: pointer;
@@ -991,11 +991,11 @@ html.wide .app {
 .thinking-block > summary:before {
   content: "\ec1f";
   font-family: codicon;
-  font-size: var(--chat-fs-12);
+  font-size: var(--chat-fs);
   margin-right: 6px;
 }
 .thinking-label {
-  font-size: var(--chat-fs-11);
+  font-size: var(--chat-fs);
 }
 .thinking-body {
   margin-top: 6px;

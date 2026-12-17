@@ -2,6 +2,11 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [Unreleased]
+
+- **Thinking text size**: thinking blocks in the webview chat now use the chat font size instead of a smaller one.
+- **Keep thinking expanded**: new `pi-agent-studio.chatAutoCollapseThinking` setting (default `true`); set it to `false` to keep thinking blocks open after thinking finishes.
+
 ## [1.4.0] - 2026-10-08
 
 - **MCP now runs on pi's built-in MCP (breaking)**: the bundled `pi-mcp` extension and its `mcp_tool_search` / `mcp_tool_call` proxy tools are gone — servers connect through pi's built-in MCP.

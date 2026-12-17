@@ -53,6 +53,7 @@ export function getChatWebviewHtml(
   sendShortcut?: string,
   workspace?: string,
   wideMode?: boolean,
+  autoCollapseThinking?: boolean,
 ): string {
   const replaceAll = (haystack: string, needle: string, value: string) =>
     haystack.split(needle).join(value);
@@ -75,5 +76,10 @@ export function getChatWebviewHtml(
   html = replaceAll(html, "PI_SENDSHORTCUT_PLACEHOLDER", escJsString(sendShortcut ?? "enter"));
   html = replaceAll(html, "PI_WORKSPACE_PLACEHOLDER", escJsString(workspace ?? ""));
   html = replaceAll(html, "PI_WIDEMODE_PLACEHOLDER", wideMode ? "true" : "false");
+  html = replaceAll(
+    html,
+    "PI_AUTOCOLLAPSETHINKING_PLACEHOLDER",
+    autoCollapseThinking === false ? "false" : "true",
+  );
   return html;
 }
