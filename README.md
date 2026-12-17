@@ -51,15 +51,31 @@ English | [简体中文](README.zh-CN.md)
 
 ## Install
 
-Available on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=johnny-zhao.pi-agent-studio) and [Open VSX](https://open-vsx.org/extension/johnny-zhao/pi-agent-studio):
+Install a release build (`.vsix`) from the [GitHub Releases](https://github.com/acpiper/pi-agent-studio/releases) page.
+
+1. Download `pi-agent-studio-<version>.vsix` from the release you want.
+2. Install it:
+
+   ```bash
+   # VS Code
+   code --install-extension pi-agent-studio-<version>.vsix
+
+   # Cursor
+   cursor --install-extension pi-agent-studio-<version>.vsix
+   ```
+
+   Or in the editor: open the Extensions view, select **⋯** → **Install from VSIX…**, then pick the downloaded file.
+
+3. Reload the window if the editor asks you to.
+
+To get the latest release with the [GitHub CLI](https://cli.github.com):
 
 ```bash
-# VS Code / Cursor
-code --install-extension johnny-zhao.pi-agent-studio
-
-# Open VSX (VSCodium, etc.)
-ovsx get johnny-zhao/pi-agent-studio
+gh release download --repo acpiper/pi-agent-studio --pattern '*.vsix'
+code --install-extension pi-agent-studio-*.vsix
 ```
+
+To update, install the newer `.vsix` the same way. It replaces the old version.
 
 ## Commands
 
