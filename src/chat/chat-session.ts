@@ -4,9 +4,10 @@
 
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import * as vscode from "vscode";
 import type { BridgeConfig } from "../bridge/types.ts";
+import { PI_RELAY_SCRIPT_PATH } from "../constants.ts";
 import { createRpcEnvironment, createRpcShellArgs, ensurePiBinary } from "../pi.ts";
 import { getGitBranch } from "../gitCommit/gitUtils.ts";
 import { readEnabledModelKeys, toggleFavoriteModel } from "../settings/settings-config.ts";
@@ -38,6 +39,7 @@ export interface ChatSessionOptions {
   extensionUri: vscode.Uri;
   bridgeConfig?: BridgeConfig;
   sessionFile?: string;
+  relayId?: string;
   cwd?: string;
   traceTag: string;
   host: ChatHost;
@@ -51,18 +53,22 @@ export interface ChatSessionOptions {
   onStreamingChange?: (running: boolean) => void;
   /** The pi subprocess exited. */
   onExit?: (code: number | null) => void;
+  onRelayId?: (relayId: string | undefined) => void;
 }
 
 export interface ChatSession {
   rpc: RpcClient;
   host: ChatHost;
   sessionFile?: string;
+  relayId?: string;
   streaming: boolean;
   attach(host: ChatHost): void;
   sync(opts: ChatSessionUpdate): void;
   switchTo(sessionFile: string): Promise<void>;
   newSession(): Promise<void>;
   dispose(): void;
+  /** Leaves pi running under its relay. */
+  detach(): void;
 }
 
 interface McpStatusServer {
@@ -533,7 +539,8 @@ export async function createChatSession(
 
   async function hydrate(): Promise<void> {
     try {
-      if (opts.sessionFile && !switchedSession) {
+      // A reconnected pi keeps whatever session it is on.
+      if (opts.sessionFile && !switchedSession && !rpc.reconnected) {
         const st0 = await rpc.getState();
         if (st0.sessionFile !== opts.sessionFile) {
           await rpc.switchSession(opts.sessionFile);
@@ -624,6 +631,7 @@ export async function createChatSession(
     try {
       await rpc.dispose();
       rpc = await bootRpc(currentSessionFile);
+      opts.onRelayId?.(rpc.relayId);
       await hydrate();
       toast("Session reloaded", "success");
     } catch (e) {
@@ -1044,6 +1052,14 @@ export async function createChatSession(
     void rpc.dispose();
   }
 
+  function detach(): void {
+    if (sessionDisposed) return;
+    sessionDisposed = true;
+    allSessions.delete(session);
+    msgSub?.dispose();
+    rpc.detach();
+  }
+
   let rpcGeneration = 0;
 
   async function bootRpc(sessionFileForSpawn: string | undefined): Promise<RpcClient> {
@@ -1058,6 +1074,10 @@ export async function createChatSession(
       env: createRpcEnvironment(opts.bridgeConfig, opts.extensionUri),
       cwd,
       traceTag: opts.traceTag,
+      relay: {
+        scriptPath: join(opts.extensionUri.fsPath, PI_RELAY_SCRIPT_PATH),
+        relayId: gen === 1 ? opts.relayId : undefined,
+      },
       handlers: {
         onEvent: (event) => {
           if (gen !== rpcGeneration || sessionDisposed) return;
@@ -1110,7 +1130,12 @@ export async function createChatSession(
   rpc = await bootRpc(opts.sessionFile);
 
   let session: ChatSession = {
-    rpc,
+    get rpc() {
+      return rpc;
+    },
+    get relayId() {
+      return rpc.relayId;
+    },
     get host() {
       return host;
     },
@@ -1125,6 +1150,7 @@ export async function createChatSession(
     switchTo,
     newSession,
     dispose,
+    detach,
   };
   allSessions.add(session);
   attachHost(opts.host);

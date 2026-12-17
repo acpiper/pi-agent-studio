@@ -2,6 +2,10 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [1.5.0] - 2026-12-17
+
+- **Chat survives extension host restarts**: chat pi processes (webview panels and the sidebar chat) now run under a detached relay, so they keep running through `Developer: Restart Extension Host` and `Reload Window`, and the chat reconnects to the same pi, including a turn in progress. Closing a chat still stops pi; with no window connected, the relay stops pi after 8 hours. After a reconnect during a streamed reply, the partial text shows when the message ends. Windows keeps the direct pi process (PR #15).
+
 ## [1.4.5] - 2026-12-17
 
 - **Rolling VS Code floor**: a monthly workflow opens a pull request that raises `engines.vscode` and pins `@types/vscode` to the newest VS Code release that is at least 6 months old. It never lowers the floor.

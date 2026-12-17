@@ -22,6 +22,7 @@ export { type ChatSessionUpdate } from "./chat-session.ts";
 
 export interface ChatPanelHandle {
   panel: vscode.WebviewPanel;
+  session: ChatSession;
   rpc: RpcClient;
   panelId: string;
   sessionFile?: string;
@@ -35,8 +36,10 @@ export interface OpenChatPanelOptions {
   sessionFile?: string;
   panelId?: string;
   cwd?: string;
+  relayId?: string;
   /** A panel that VS Code restored on reload; used instead of creating one. */
   panel?: vscode.WebviewPanel;
+  viewColumn?: vscode.ViewColumn;
 }
 
 /** Webview state that VS Code persists so a reloaded panel can be revived. */
@@ -44,11 +47,13 @@ export interface ChatPanelState {
   panelId: string;
   sessionFile?: string;
   cwd?: string;
+  relayId?: string;
 }
 
 const activePanels = new Map<string, ChatPanelHandle>();
 const sessionToPanel = new Map<string, string>();
 let lastActivePanelId: string | undefined;
+let detachingAll = false;
 
 const CHAT_VIEW_TYPE = "pi-agent-studio.chat";
 const CHAT_PANEL_TITLE = "Pi Chat";
@@ -59,7 +64,8 @@ export function isChatPanelState(value: unknown): value is ChatPanelState {
   return (
     typeof s.panelId === "string" &&
     (s.sessionFile === undefined || typeof s.sessionFile === "string") &&
-    (s.cwd === undefined || typeof s.cwd === "string")
+    (s.cwd === undefined || typeof s.cwd === "string") &&
+    (s.relayId === undefined || typeof s.relayId === "string")
   );
 }
 
@@ -67,7 +73,7 @@ export function isChatPanelState(value: unknown): value is ChatPanelState {
 export async function reviveChatPanel(
   panel: vscode.WebviewPanel,
   state: unknown,
-  opts: Omit<OpenChatPanelOptions, "panel" | "panelId" | "sessionFile" | "cwd">,
+  opts: Omit<OpenChatPanelOptions, "panel" | "panelId" | "sessionFile" | "cwd" | "relayId">,
 ): Promise<void> {
   const saved = isChatPanelState(state) ? state : undefined;
   let sessionFile = saved?.sessionFile;
@@ -84,6 +90,7 @@ export async function reviveChatPanel(
     panelId: saved?.panelId,
     sessionFile,
     cwd: saved?.cwd,
+    relayId: saved?.relayId,
   });
 }
 
@@ -115,11 +122,16 @@ export async function openChatPanel(
   const panelId = opts.panelId ?? randomUUID();
   const panel =
     opts.panel ??
-    vscode.window.createWebviewPanel(CHAT_VIEW_TYPE, CHAT_PANEL_TITLE, vscode.ViewColumn.Active, {
-      enableScripts: true,
-      retainContextWhenHidden: true,
-      enableFindWidget: true,
-    });
+    vscode.window.createWebviewPanel(
+      CHAT_VIEW_TYPE,
+      CHAT_PANEL_TITLE,
+      opts.viewColumn ?? vscode.ViewColumn.Active,
+      {
+        enableScripts: true,
+        retainContextWhenHidden: true,
+        enableFindWidget: true,
+      },
+    );
   if (opts.panel) panel.webview.options = { enableScripts: true };
   panel.iconPath = {
     light: vscode.Uri.joinPath(opts.extensionUri, "assets", "logo-light.svg"),
@@ -142,11 +154,19 @@ export async function openChatPanel(
   );
 
   let disposed = false;
+  let session: ChatSession | undefined;
 
   const postPanelState = (sessionFile: string | undefined) => {
     if (disposed) return;
-    const state: ChatPanelState = { panelId, sessionFile, cwd: opts.cwd };
+    const state: ChatPanelState = {
+      panelId,
+      sessionFile,
+      cwd: opts.cwd,
+      relayId: session ? session.relayId : opts.relayId,
+    };
     panel.webview.postMessage({ type: "panelState", state });
+    const { sessionFile: file, relayId, cwd } = state;
+    if (file || relayId) opts.tracker.update(panelId, { sessionFile: file, relayId, cwd });
   };
   postPanelState(opts.sessionFile);
   const langSub = vscode.workspace.onDidChangeConfiguration((e) => {
@@ -214,11 +234,11 @@ export async function openChatPanel(
     },
   };
 
-  let session: ChatSession | undefined;
   session = await createChatSession({
     extensionUri: opts.extensionUri,
     bridgeConfig: opts.bridgeConfig,
     sessionFile: opts.sessionFile,
+    relayId: opts.relayId,
     cwd: opts.cwd ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     traceTag: panelId.slice(0, 8),
     host,
@@ -229,7 +249,6 @@ export async function openChatPanel(
       }
       if (sessionFile) {
         sessionToPanel.set(sessionFile, panelId);
-        opts.tracker.update(panelId, sessionFile);
         postPanelState(sessionFile);
         sessionStatusRegistry.upsert({
           sessionFile,
@@ -252,15 +271,20 @@ export async function openChatPanel(
     onExit: () => {
       if (session?.sessionFile) sessionStatusRegistry.remove(session.sessionFile);
     },
+    onRelayId: () => postPanelState(session?.sessionFile),
   });
   if (!session) {
     panel.dispose();
     return undefined;
   }
+  postPanelState(session.sessionFile ?? opts.sessionFile);
 
   const handle: ChatPanelHandle = {
     panel,
-    rpc: session.rpc,
+    session,
+    get rpc() {
+      return session.rpc;
+    },
     panelId,
     get sessionFile() {
       return session.sessionFile;
@@ -291,6 +315,7 @@ export async function openChatPanel(
       sessionToPanel.delete(handle.sessionFile);
       sessionStatusRegistry.remove(handle.sessionFile);
     }
+    if (detachingAll) return; // shutdown, not a user close: keep pi and the restore record
     opts.tracker.removePanel(panelId);
     closedEditors.addChat({ sessionFile: handle.sessionFile, cwd: opts.cwd });
     session.dispose();
@@ -311,11 +336,10 @@ export function getActivePanelHandle(): ChatPanelHandle | undefined {
   return activePanels.values().next().value;
 }
 
-export function disposeAllChatPanels(): void {
-  for (const handle of activePanels.values()) {
-    void handle.rpc.dispose();
-    handle.panel.dispose();
-  }
+/** Extension host shutdown: leave every pi running under its relay for the next host. */
+export function detachAllChatPanels(): void {
+  detachingAll = true;
+  for (const handle of activePanels.values()) handle.session.detach();
   activePanels.clear();
   sessionToPanel.clear();
   lastActivePanelId = undefined;
@@ -328,4 +352,20 @@ export function syncOpenChatSession(sessionFile: string, opts: ChatSessionUpdate
   if (!handle?.sync) return false;
   handle.sync(opts);
   return true;
+}
+
+/** VS Code leaves chat tabs dead after "Restart Extension Host": reopen them from the tracker. */
+export async function reopenChatPanelsAfterHostRestart(
+  opts: Omit<OpenChatPanelOptions, "panel" | "panelId" | "sessionFile" | "cwd" | "relayId">,
+): Promise<void> {
+  const deadTabs = vscode.window.tabGroups.all.flatMap((group) =>
+    group.tabs.filter(
+      (tab) =>
+        tab.input instanceof vscode.TabInputWebview && tab.input.viewType.endsWith(CHAT_VIEW_TYPE),
+    ),
+  );
+  await opts.tracker.restore(async (entry, index) => {
+    await openChatPanel({ ...opts, ...entry, viewColumn: deadTabs[index]?.group.viewColumn });
+  });
+  await vscode.window.tabGroups.close(deadTabs);
 }

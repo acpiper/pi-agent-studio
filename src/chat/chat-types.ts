@@ -129,6 +129,11 @@ export interface RpcClient {
     payload: { value?: string; confirmed?: boolean; cancelled?: boolean },
   ): void;
   dispose(): Promise<void>;
+  /** Leaves pi running (relay only; a direct child is stopped). */
+  detach(): void;
+  relayId?: string;
+  /** Attached to an already-running relayed pi. */
+  reconnected: boolean;
 }
 
 export type RpcEvent = { type: string } & Record<string, unknown>;
