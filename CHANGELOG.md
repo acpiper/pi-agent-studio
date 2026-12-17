@@ -2,6 +2,10 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [1.4.5] - 2026-12-17
+
+- **Rolling VS Code floor**: a monthly workflow opens a pull request that raises `engines.vscode` and pins `@types/vscode` to the newest VS Code release that is at least 6 months old. It never lowers the floor.
+
 ## [1.4.4] - 2026-12-17
 
 - **Dependabot ignores `@types/vscode`**: Dependabot no longer proposes `@types/vscode` bumps. The package is pinned to the `engines.vscode` floor, and packaging fails when it is newer.

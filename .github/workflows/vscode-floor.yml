@@ -1,0 +1,49 @@
+name: VS Code floor
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      # A pull request opened with GITHUB_TOKEN does not start CI, and the
+      # `require-ci` ruleset needs the `build` check, so a PAT is required.
+      - uses: actions/checkout@v6
+        with:
+          token: ${{ secrets.VSCODE_FLOOR_TOKEN }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - id: update
+        run: node scripts/update-vscode-floor.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - if: steps.update.outputs.changed == 'true'
+        run: |
+          branch="chore/vscode-floor-$FLOOR"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "::notice::Branch $branch already exists; skipping"
+            exit 0
+          fi
+          pnpm install --lockfile-only
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git commit -am "chore: raise minimum VS Code to $FLOOR"
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "chore: raise minimum VS Code to $FLOOR" \
+            --body "Raises \`engines.vscode\` and pins \`@types/vscode\` to $FLOOR, the newest VS Code release that is at least 6 months old. Bumps the package version to $VERSION."
+        env:
+          FLOOR: ${{ steps.update.outputs.floor }}
+          VERSION: ${{ steps.update.outputs.version }}
+          GH_TOKEN: ${{ secrets.VSCODE_FLOOR_TOKEN }}
