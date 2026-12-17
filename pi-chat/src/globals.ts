@@ -300,14 +300,6 @@ export function scrollToBottom(): void {
 
 export function forceStickBottom(): void {
   messagesEl.scrollTop = messagesEl.scrollHeight;
-  if (currentAssistant) {
-    const blks = currentAssistant.blocks;
-    for (let k = 0; k < blks.length; k++) {
-      const tk = blks[k];
-      if (tk && tk.type === "toolcall" && tk.name === "subagent" && tk.resultEl)
-        tk.resultEl.scrollTop = tk.resultEl.scrollHeight;
-    }
-  }
 }
 
 export function scheduleScroll(): void {

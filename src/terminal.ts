@@ -33,7 +33,7 @@ export async function createNewTerminal(options: {
     extraArgs: options.extraArgs,
   });
 
-  const baseEnv = createPiEnvironment(options.bridgeConfig, options.extensionUri);
+  const baseEnv = createPiEnvironment(options.bridgeConfig);
   const userEnv =
     vscode.workspace.getConfiguration("pi-agent-studio").get<Record<string, string>>("env") ?? {};
   const env = {

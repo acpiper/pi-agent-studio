@@ -2,6 +2,10 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [2.0.0] - 2026-12-17
+
+- **Removed the bundled `subagent` extension** (breaking): the `subagent` tool, the built-in `explore` and `general` agents, the **Agents** tab of the Settings panel, and the chat rendering of `subagent` results are gone. `subagent` is no longer a valid value of `pi-agent-studio.disabledTools`, and the extension no longer sets `PI_VSCODE_BUILTIN_AGENTS_DIR` or `PI_VSCODE_MCP_ENABLED`. Agent files in `~/.pi/agent/agents` and `.pi/agents` are not touched. To keep subagents, install a pi subagent package.
+
 ## [1.5.0] - 2026-12-17
 
 - **Chat survives extension host restarts**: chat pi processes (webview panels and the sidebar chat) now run under a detached relay, so they keep running through `Developer: Restart Extension Host` and `Reload Window`, and the chat reconnects to the same pi, including a turn in progress. Closing a chat still stops pi; with no window connected, the relay stops pi after 8 hours. After a reconnect during a streamed reply, the partial text shows when the message ends. Windows keeps the direct pi process (PR #15).

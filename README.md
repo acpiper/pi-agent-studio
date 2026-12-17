@@ -4,7 +4,7 @@
 
 # Pi Agent Studio
 
-**A feature-rich VS Code extension for the [pi coding agent](https://pi.dev/) - native terminal TUI or webview chat panel, full editor bridge, and bundled pi extensions (todo, subagent...) out of the box, plus a sessions sidebar and a full settings panel for models, agents, and more** 🔥
+**A feature-rich VS Code extension for the [pi coding agent](https://pi.dev/) - native terminal TUI or webview chat panel, full editor bridge, and bundled pi extensions (todo...) out of the box, plus a sessions sidebar and a full settings panel for models, prompts, and more** 🔥
 
 English | [简体中文](README.zh-CN.md)
 
@@ -27,7 +27,7 @@ English | [简体中文](README.zh-CN.md)
 - **VS Code bridge** — Bundles a pi extension and local HTTP bridge for live editor data
 - **Diagnostics tool** — The agent can read VS Code diagnostics (LSP / lint / type errors) on demand via `vscode_get_diagnostics`
 - **AI-powered Git commit messages** — Generate semantic commit messages from staged changes using pi, with support for 14 languages and custom prompt templates
-- **Full Settings panel** — One unified webview editor for everything: Models (Providers / OAuth / API Keys), Agents, Prompt Templates, Skills, MCP Servers (built-in format: transport, enabled, exposure, tool exposure, description, timeout, OAuth JSON), **Commit Message** (model / language / custom prompt), and Settings (inline `settings.json` editor + System Prompt Append/Override) — all backed by direct `~/.pi/agent/*.json` I/O. The Models tab exposes **advanced provider/model compatibility options**: per-model API protocol and base URL overrides, custom headers with env/command placeholders, OpenAI/Anthropic compatibility fields, cost tiers, and thinking levels
+- **Full Settings panel** — One unified webview editor for everything: Models (Providers / OAuth / API Keys), Prompt Templates, Skills, MCP Servers (built-in format: transport, enabled, exposure, tool exposure, description, timeout, OAuth JSON), **Commit Message** (model / language / custom prompt), and Settings (inline `settings.json` editor + System Prompt Append/Override) — all backed by direct `~/.pi/agent/*.json` I/O. The Models tab exposes **advanced provider/model compatibility options**: per-model API protocol and base URL overrides, custom headers with env/command placeholders, OpenAI/Anthropic compatibility fields, cost tiers, and thinking levels
 - **Sidebar views** — `Sessions` (new/restore/switch) and a compact `Settings` sidebar (env info, upgrade, jump to the full panel)
 - **Dangerous Command Approval** — Built-in permission gate that blocks dangerous bash commands like `rm -rf` and `sudo`, requiring manual approval before execution; supports `AskForApproval` / `FullAccess` modes and custom danger modes
 
@@ -105,13 +105,12 @@ The **Pi** activity bar icon opens a sidebar with two webviews:
 
 ### Full Settings panel
 
-The **Settings** sidebar's jump button (or the `Pi: Open Settings` command) opens a single-instance editor panel with eight tabs, each loading its data lazily:
+The **Settings** sidebar's jump button (or the `Pi: Open Settings` command) opens a single-instance editor panel with seven tabs, each loading its data lazily:
 
 - **Models** — three subtabs:
   - **Providers** — Add / rename / edit / delete custom providers in `~/.pi/agent/models.json`; per-provider `authHeader` toggle and custom headers (env/command placeholders), per-model API protocol / base URL overrides, OpenAI / Anthropic compatibility fields, **sampling parameters**, cost tiers and thinking-level maps
   - **OAuth** — Sign in to providers that support OAuth, managed through the bundled `AuthStorage`
   - **API Keys** — Manage stored API keys in `~/.pi/agent/auth.json`
-- **Agents** - Manage user/project-level subagent definitions used by the bundled `subagent` tool
 - **Prompt Templates** - Create / edit / delete / open pi prompt templates (markdown with YAML frontmatter) in user and project scopes
 - **Skills** - Create / edit / delete pi skills (SKILL.md) in user and project scopes; external skills are shown read-only with an option to open the file
 - **MCP Servers** - Add / edit / delete MCP server configs in user (`~/.pi/agent/mcp.json`) and project (`.pi/mcp.json`) scopes, merged into a single deduplicated list with source badges; an explicit **transport selector** (stdio / http) shows only the relevant fields — command/args/env/cwd for stdio, url/headers/oauth (raw JSON)/auth.provider for http — plus per-server `enabled`, `exposure`, `toolExposure`, `description`, and `timeout`. Written in pi's built-in MCP format
@@ -135,7 +134,6 @@ Beyond the editor bridge, the extension bundles a few pi extensions that add age
 
 - **todo** - a `todo` LLM tool with a live list widget above the composer, plus `/todos` and `/todo-clear` commands
 - **questionnaire** - lets the agent ask structured questions (rendered as a native web form in webview mode)
-- **subagent** - delegate tasks to specialized agents (`explore`, `general`, plus your own); managed from the **Agents** tab of the Settings panel
 - **permission-gate** - intercepts dangerous bash commands (matching `pi-agent-studio.permission.dangerousPatterns`, e.g. `rm -rf`, `sudo`) and requires approval before execution; switch per session via `/permission`
 - **rewind-code** - file-level content snapshots that let you rewind a historical message via `/tree` and optionally restore its code changes (message-only on `/fork`); in the webview panel it drives a live changed-files widget with Accept / Revert
 - **btw** - `/btw` asks a question without altering the main conversation context
@@ -187,7 +185,7 @@ Example:
 | `pi-agent-studio.commitModel`                  | `string`  | `""`               | Model used for commit message generation, in `provider/model` format (e.g. `Zai/glm-5.2`)                                            |
 | `pi-agent-studio.statusBar`                    | `boolean` | `true`             | Show live VS Code context (editor, selection, diagnostics) in the pi TUI footer                                                      |
 | `pi-agent-studio.ui`                           | `string`  | `"terminal"`       | UI for `Pi: Open`: `terminal` (TUI), `webview` (chat panel), or `sidebar` (sidebar chat view)                                        |
-| `pi-agent-studio.disabledTools`                | `array`   | `[]`               | Bundled LLM tools to disable: `vscode_get_diagnostics`, `todo`, `questionnaire`, `subagent`                                          |
+| `pi-agent-studio.disabledTools`                | `array`   | `[]`               | Bundled LLM tools to disable: `vscode_get_diagnostics`, `todo`, `questionnaire`                                                      |
 | `pi-agent-studio.rpcTrace`                     | `boolean` | `false`            | Log RPC traffic and pi stderr to the "Pi Chat RPC" output channel                                                                    |
 | `pi-agent-studio.permission.mode`              | `string`  | `"AskForApproval"` | Gate dangerous bash commands: `AskForApproval` (prompt before execution) or `FullAccess`                                             |
 | `pi-agent-studio.permission.dangerousPatterns` | `array`   | see "package.json" | Regexes matching dangerous bash commands that require approval (case-insensitive; replaces defaults entirely)                        |

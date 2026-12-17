@@ -1071,7 +1071,7 @@ export async function createChatSession(
         extensionUri: opts.extensionUri,
         sessionFile: sessionFileForSpawn,
       }),
-      env: createRpcEnvironment(opts.bridgeConfig, opts.extensionUri),
+      env: createRpcEnvironment(opts.bridgeConfig),
       cwd,
       traceTag: opts.traceTag,
       relay: {

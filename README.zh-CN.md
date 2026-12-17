@@ -4,7 +4,7 @@
 
 # Pi Agent Studio
 
-**面向 [pi coding agent](https://pi.dev/) 的功能丰富的 VS Code 扩展 -- 原生终端 TUI 或 webview 聊天面板、完整编辑器桥接，开箱即用内置 pi 扩展（todo / subagent ...），并配套会话侧边栏与涵盖模型、Agents、设置等的完整设置面板** 🔥
+**面向 [pi coding agent](https://pi.dev/) 的功能丰富的 VS Code 扩展 -- 原生终端 TUI 或 webview 聊天面板、完整编辑器桥接，开箱即用内置 pi 扩展（todo ...），并配套会话侧边栏与涵盖模型、提示词、设置等的完整设置面板** 🔥
 
 [English](README.md) | 简体中文
 
@@ -27,7 +27,7 @@
 - **VS Code 桥接** —— 内置 pi 扩展与本地 HTTP 桥接服务，为状态栏与 Slash 命令提供实时编辑器数据
 - **诊断工具** —— Agent 可通过 `vscode_get_diagnostics` 按需读取 VS Code 诊断（LSP / lint / 类型错误）
 - **AI 驱动的 Git 提交信息** —— 基于 pi 从暂存区变更生成语义化 commit message，支持 14 种语言与自定义提示模板
-- **完整设置面板** —— 统一的 webview 编辑器，一站式管理：Models（Providers / OAuth / API Keys）、Agents、Prompt Templates、Skills、MCP Servers（内置格式：传输、启用、暴露方式、工具暴露、描述、超时、OAuth JSON）、**Commit Message**（模型 / 语言 / 自定义提示词）与 Settings（内联 `settings.json` 编辑器 + 系统提示 Append / Override），全部直接读写 `~/.pi/agent/*.json`；Models 标签页还提供**高级 Provider / 模型兼容性选项**：按模型覆盖 API 协议与 base URL、支持 env / command 占位符的自定义请求头、OpenAI / Anthropic 兼容字段、成本分层与思考级别映射
+- **完整设置面板** —— 统一的 webview 编辑器，一站式管理：Models（Providers / OAuth / API Keys）、Prompt Templates、Skills、MCP Servers（内置格式：传输、启用、暴露方式、工具暴露、描述、超时、OAuth JSON）、**Commit Message**（模型 / 语言 / 自定义提示词）与 Settings（内联 `settings.json` 编辑器 + 系统提示 Append / Override），全部直接读写 `~/.pi/agent/*.json`；Models 标签页还提供**高级 Provider / 模型兼容性选项**：按模型覆盖 API 协议与 base URL、支持 env / command 占位符的自定义请求头、OpenAI / Anthropic 兼容字段、成本分层与思考级别映射
 - **侧边栏视图** —— `Sessions`（新建 / 恢复 / 切换会话，含实时状态图标）与精简版 `Settings` 侧边栏（环境信息、升级、跳转完整设置面板）
 - **危险命令审批** —— 内置 permission gate，拦截 `rm -rf`、`sudo` 等危险 bash 命令，执行前需人工批准；支持 `AskForApproval` / `FullAccess` 模式与自定义危险模式
 
@@ -89,13 +89,12 @@ ovsx get johnny-zhao/pi-agent-studio
 
 ### 完整设置面板
 
-**Settings** 侧边栏的跳转按钮（或 `Pi: Open Settings` 命令）会打开一个单实例编辑器面板，共八个标签页，数据按标签页惰性加载：
+**Settings** 侧边栏的跳转按钮（或 `Pi: Open Settings` 命令）会打开一个单实例编辑器面板，共七个标签页，数据按标签页惰性加载：
 
 - **Models** —— 三个子标签页：
   - **Providers** —— 在 `~/.pi/agent/models.json` 中新增 / 重命名 / 编辑 / 删除自定义 Provider；支持按 Provider 配置 `authHeader` 开关与自定义请求头（env / command 占位符）、按模型覆盖 API 协议与 base URL、OpenAI / Anthropic 兼容字段、**采样参数**、成本分层与思考级别映射
   - **OAuth** —— 通过内置 `AuthStorage` 登录支持 OAuth 的 Provider
   - **API Keys** —— 管理 `~/.pi/agent/auth.json` 中保存的 API Key
-- **Agents** -- 管理用户 / 项目级 subagent 定义，供内置 `subagent` 工具使用
 - **Prompt Templates** -- 在用户 / 项目作用域内创建 / 编辑 / 删除 / 打开 pi 提示词模板（带 YAML frontmatter 的 markdown）
 - **Skills** -- 在用户 / 项目作用域内创建 / 编辑 / 删除 pi 技能（SKILL.md）；外部技能只读展示，可打开源文件
 - **MCP Servers** -- 在用户（`~/.pi/agent/mcp.json`）与项目（`.pi/mcp.json`）作用域内新增 / 编辑 / 删除 MCP 服务器配置，合并为带来源徽标的去重列表；显式**传输方式选择器**（stdio / http）只展示对应字段——stdio 为 command/args/env/cwd，http 为 url/headers/oauth（原始 JSON）/auth.provider，另有每台服务器的 `enabled`、`exposure`、`toolExposure`、`description` 与 `timeout`，全部采用 pi 内置 MCP 格式
@@ -119,7 +118,6 @@ ovsx get johnny-zhao/pi-agent-studio
 
 - **todo** -- `todo` LLM 工具，配输入框上方的实时列表 widget，以及 `/todos`、`/todo-clear` 命令
 - **questionnaire** -- 让 Agent 提出结构化问题（webview 模式下渲染为原生表单）
-- **subagent** -- 将任务委派给专门 Agent（内置 `explore`、`general`，可自定义）；在设置面板的 **Agents** 标签页管理
 - **permission-gate** -- 拦截危险 bash 命令（匹配 `pi-agent-studio.permission.dangerousPatterns`，如 `rm -rf`、`sudo`），执行前需人工批准；可通过 `/permission` 按会话切换模式
 - **rewind-code** -- 基于文件内容快照，在通过 `/tree` 回退历史消息时可选择同时恢复其代码变更（`/fork` 仅回退消息）；webview 面板中驱动实时变更文件 widget，支持 Accept / Revert
 - **btw** -- `/btw` 提问旁路问题，不污染主对话上下文
@@ -171,7 +169,7 @@ ovsx get johnny-zhao/pi-agent-studio
 | `pi-agent-studio.commitModel`                  | `string`  | `""`                | commit message 生成所用模型，格式 `provider/model`（如 `Zai/glm-5.2`）                                         |
 | `pi-agent-studio.statusBar`                    | `boolean` | `true`              | 在 pi TUI 底栏显示实时 VS Code 上下文（编辑器、选区、诊断）                                                    |
 | `pi-agent-studio.ui`                           | `string`  | `"terminal"`        | `Pi: Open` 的界面：`terminal`（TUI）、`webview`（聊天面板）或 `sidebar`（侧边栏聊天视图）                      |
-| `pi-agent-studio.disabledTools`                | `array`   | `[]`                | 可禁用的内置 LLM 工具：`vscode_get_diagnostics`、`todo`、`questionnaire`、`subagent`                           |
+| `pi-agent-studio.disabledTools`                | `array`   | `[]`                | 可禁用的内置 LLM 工具：`vscode_get_diagnostics`、`todo`、`questionnaire`                                       |
 | `pi-agent-studio.rpcTrace`                     | `boolean` | `false`             | 将 RPC 流量与 pi stderr 输出到 "Pi Chat RPC" 输出通道                                                          |
 | `pi-agent-studio.permission.mode`              | `string`  | `"AskForApproval"`  | 危险 bash 命令门禁：`AskForApproval`（执行前询问）或 `FullAccess`                                              |
 | `pi-agent-studio.permission.dangerousPatterns` | `array`   | 请看 "package.json" | 匹配危险 bash 命令、需审批的正则（大小写不敏感；用户配置会整体替换默认值）                                     |

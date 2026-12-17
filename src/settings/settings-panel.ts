@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import { homedir } from "node:os";
-import { join, resolve, sep } from "node:path";
+import { resolve, sep } from "node:path";
 import { DefaultResourceLoader, getAgentDir } from "@earendil-works/pi-coding-agent";
 import { getSettingsWebviewHtml } from "./settings-webview.ts";
 import { getLocale, t } from "../i18n.ts";
@@ -41,14 +41,6 @@ import {
   type OAuthFlowController,
   type OAuthProgressEvent,
 } from "../models/oauth-flow.ts";
-import {
-  listAgents,
-  writeAgent,
-  deleteAgent,
-  resetBuiltin,
-  isBuiltinName,
-  isValidAgentName,
-} from "../agents/agents-config.ts";
 import {
   deletePrompt,
   getUserPromptsDir,
@@ -152,7 +144,7 @@ export async function openSettingsPanel(
 
   const postTabData = async (tab: string) => {
     try {
-      const data = await buildTabData(tab, extensionUri);
+      const data = await buildTabData(tab);
       panel.webview.postMessage({ type: "tabData", tab, data });
     } catch (e) {
       panel.webview.postMessage({
@@ -172,16 +164,7 @@ export async function openSettingsPanel(
             lang: getLocale(),
             hasWorkspace: hasWorkspace(),
             initialTab: initialTab ?? null,
-            tabs: [
-              "models",
-              "agents",
-              "prompts",
-              "skills",
-              "mcp",
-              "commit",
-              "sysprompt",
-              "settings",
-            ],
+            tabs: ["models", "prompts", "skills", "mcp", "commit", "sysprompt", "settings"],
           });
           break;
 
@@ -264,45 +247,6 @@ export async function openSettingsPanel(
           writeModelsJson(msg.data);
           await postTabData("models");
           break;
-
-        // ---- Agents ----
-        case "createAgent": {
-          const builtinDir = getBuiltinAgentsDir(extensionUri);
-          const scope = resolveScope(msg.scope);
-          if (scope === "project" && !cwd)
-            throw new Error(t("No workspace folder for project scope"));
-          if (!isValidAgentName(msg.data.name))
-            throw new Error(t("Invalid agent name: {0}", msg.data.name));
-          if (isBuiltinName(builtinDir, msg.data.name))
-            throw new Error(t('"{0}" is a built-in agent. Edit its model instead.', msg.data.name));
-          writeAgent(builtinDir, msg.data.name, msg.data, scope, cwd);
-          await postTabData("agents");
-          break;
-        }
-        case "updateAgent": {
-          const builtinDir = getBuiltinAgentsDir(extensionUri);
-          const scope = resolveScope(msg.scope);
-          if (scope === "project" && !cwd)
-            throw new Error(t("No workspace folder for project scope"));
-          if (!isValidAgentName(msg.data.name))
-            throw new Error(t("Invalid agent name: {0}", msg.data.name));
-          writeAgent(builtinDir, msg.data.name, msg.data, scope, cwd);
-          await postTabData("agents");
-          break;
-        }
-        case "deleteAgent":
-          deleteAgent(getBuiltinAgentsDir(extensionUri), msg.name, resolveScope(msg.scope), cwd);
-          await postTabData("agents");
-          break;
-        case "resetBuiltin":
-          resetBuiltin(getBuiltinAgentsDir(extensionUri), msg.name, resolveScope(msg.scope), cwd);
-          await postTabData("agents");
-          break;
-        case "openAgentFile": {
-          const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(msg.filePath));
-          await vscode.window.showTextDocument(doc, { preview: false });
-          break;
-        }
 
         // ---- Prompts ----
         case "createPrompt": {
@@ -458,10 +402,7 @@ export async function openSettingsPanel(
   });
 }
 
-async function buildTabData(
-  tab: string,
-  extensionUri: vscode.Uri,
-): Promise<Record<string, unknown>> {
+async function buildTabData(tab: string): Promise<Record<string, unknown>> {
   const cwd = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   switch (tab) {
     case "models": {
@@ -476,11 +417,6 @@ async function buildTabData(
       const oauthStatuses = await getOAuthProviderStatuses();
       const apikeyStatuses = await getApiKeyProviderStatuses();
       return { providers, modelsJson, oauthStatuses, apikeyStatuses };
-    }
-    case "agents": {
-      const agents = listAgents(getBuiltinAgentsDir(extensionUri), cwd);
-      const models = await getAvailableAgentModels();
-      return { agents, hasWorkspace: !!cwd, models };
     }
     case "prompts": {
       const loader = new DefaultResourceLoader({
@@ -618,10 +554,6 @@ function computeSourceLabel(si: { origin: string; source: string; scope: string 
   if (si.scope === "user") return "user";
   if (si.scope === "project") return "project";
   return si.source || "other";
-}
-
-function getBuiltinAgentsDir(extensionUri: vscode.Uri): string {
-  return join(extensionUri.fsPath, "bridge", "agents");
 }
 
 function resolveScope(raw: unknown): "user" | "project" {
