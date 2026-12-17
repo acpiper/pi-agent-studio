@@ -54,6 +54,7 @@ export function getChatWebviewHtml(
   workspace?: string,
   wideMode?: boolean,
   autoCollapseThinking?: boolean,
+  autoCollapseWork?: boolean,
 ): string {
   const replaceAll = (haystack: string, needle: string, value: string) =>
     haystack.split(needle).join(value);
@@ -80,6 +81,11 @@ export function getChatWebviewHtml(
     html,
     "PI_AUTOCOLLAPSETHINKING_PLACEHOLDER",
     autoCollapseThinking === false ? "false" : "true",
+  );
+  html = replaceAll(
+    html,
+    "PI_AUTOCOLLAPSEWORK_PLACEHOLDER",
+    autoCollapseWork === false ? "false" : "true",
   );
   return html;
 }

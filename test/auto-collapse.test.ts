@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { JSDOM, VirtualConsole } from "jsdom";
 
-function setup(autoCollapse: boolean) {
+function setup(autoCollapse: boolean, autoCollapseWork = true) {
   const vc = new VirtualConsole();
   vc.on("jsdomError", (e: any) => console.error("jsdomError:", e.message));
   const numeric: Record<string, string> = {
@@ -12,6 +12,7 @@ function setup(autoCollapse: boolean) {
     PI_BG_OPACITY_PLACEHOLDER: "1",
     PI_WIDEMODE_PLACEHOLDER: "false",
     PI_AUTOCOLLAPSETHINKING_PLACEHOLDER: String(autoCollapse),
+    PI_AUTOCOLLAPSEWORK_PLACEHOLDER: String(autoCollapseWork),
   };
   // jsdom does not run module scripts. The singlefile bundle has no imports, so it also runs as a
   // classic script once import.meta is stubbed and the script moves after the body (module scripts defer).
@@ -87,5 +88,40 @@ describe("thinking block auto-collapse", () => {
     const w = setup(true);
     dispatch(w, { type: "autoCollapseThinking", value: false });
     expect(await renderedThinkingOpen(w)).toBe(true);
+  });
+});
+
+const workHistory = [
+  { role: "user", timestamp: 1000, content: "do it" },
+  {
+    role: "assistant",
+    timestamp: 2000,
+    content: [{ type: "toolCall", name: "read", id: "tc1", arguments: { path: "f" } }],
+  },
+  { role: "toolResult", toolCallId: "tc1", content: "ok" },
+  { role: "assistant", timestamp: 3000, content: [{ type: "text", text: "done" }] },
+];
+
+async function renderedWorkOpen(w: any): Promise<boolean> {
+  dispatch(w, { type: "messages", messages: workHistory });
+  await new Promise((r) => setTimeout(r, 80));
+  const block = w.document.querySelector(".work-block");
+  expect(block).not.toBeNull();
+  return block.hasAttribute("open");
+}
+
+describe("work summary auto-collapse", () => {
+  it("collapses the work summary by default", async () => {
+    expect(await renderedWorkOpen(setup(true, true))).toBe(false);
+  });
+
+  it("keeps the work summary open when auto-collapse is disabled", async () => {
+    expect(await renderedWorkOpen(setup(true, false))).toBe(true);
+  });
+
+  it("applies a live autoCollapseWork message", async () => {
+    const w = setup(true, true);
+    dispatch(w, { type: "autoCollapseWork", value: false });
+    expect(await renderedWorkOpen(w)).toBe(true);
   });
 });
