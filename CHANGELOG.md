@@ -2,6 +2,10 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [1.4.3] - 2026-12-17
+
+- **CI on pull requests**: every pull request now runs lint, typecheck and packaging, and the built `.vsix` is kept as a workflow artifact. The release job still runs only on a push to `main`. A pull request can merge only when the `build` check passes.
+
 ## [1.4.2] - 2026-12-17
 
 - **Release on merge**: a merge to `main` now builds the `.vsix` and publishes a GitHub release and `v<version>` tag with the matching CHANGELOG section as notes. Releases are no longer published to the VS Code Marketplace or Open VSX, and the `pnpm release` script is gone; the release fails if the CHANGELOG has no section for the version.
