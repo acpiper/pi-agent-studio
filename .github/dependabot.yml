@@ -13,3 +13,6 @@ updates:
       npm-all:
         patterns:
           - "*"
+    ignore:
+      # Must match engines.vscode; vsce fails when @types/vscode is newer.
+      - dependency-name: "@types/vscode"
