@@ -89,6 +89,7 @@ function getChatHtml(webview: vscode.Webview): string {
     vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     cfg.get<boolean>("chatWideMode"),
     cfg.get<boolean>("chatAutoCollapseThinking"),
+    cfg.get<boolean>("chatAutoCollapseWork"),
   );
 }
 
@@ -227,6 +228,15 @@ export function createChatSidebarViewProvider(
               vscode.workspace
                 .getConfiguration("pi-agent-studio")
                 .get<boolean>("chatAutoCollapseThinking") ?? true,
+          });
+        }
+        if (e.affectsConfiguration("pi-agent-studio.chatAutoCollapseWork")) {
+          webviewView.webview.postMessage({
+            type: "autoCollapseWork",
+            value:
+              vscode.workspace
+                .getConfiguration("pi-agent-studio")
+                .get<boolean>("chatAutoCollapseWork") ?? true,
           });
         }
         if (

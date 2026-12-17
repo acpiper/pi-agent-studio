@@ -88,6 +88,14 @@ export function setAutoCollapseThinking(v: unknown): void {
   autoCollapseThinking = v !== false;
 }
 
+let autoCollapseWork = true;
+export function getAutoCollapseWork(): boolean {
+  return autoCollapseWork;
+}
+export function setAutoCollapseWork(v: unknown): void {
+  autoCollapseWork = v !== false;
+}
+
 export function setWideMode(v: unknown): void {
   document.documentElement.classList.toggle("wide", v === true);
 }

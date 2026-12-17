@@ -178,6 +178,7 @@ ovsx get johnny-zhao/pi-agent-studio
 | `pi-agent-studio.chatFontSize`                 | `number`  | `13`                | webview 聊天面板字体大小（范围 8–32）                                                                          |
 | `pi-agent-studio.chatWideMode`                 | `boolean` | `false`             | webview 聊天占满视图全部宽度（否则限制为 920 像素）                                                            |
 | `pi-agent-studio.chatAutoCollapseThinking`     | `boolean` | `true`              | 思考结束后自动折叠 webview 聊天中的思考块（禁用则保持展开）                                                    |
+| `pi-agent-studio.chatAutoCollapseWork`         | `boolean` | `true`              | 自动折叠 webview 聊天中已完成回复的“N 轮 · 工作了 …”摘要（禁用则保持展开）                                     |
 | `pi-agent-studio.chatSendShortcut`             | `string`  | `"enter"`           | 聊天输入框发送快捷键：`enter`（Enter 发送，Shift+Enter 换行）或 `ctrlEnter`（Ctrl/Cmd+Enter 发送，Enter 换行） |
 | `pi-agent-studio.chatMermaidTheme`             | `string`  | `"default"`         | webview 聊天面板的 Mermaid 图表主题（`default` / `neutral` / `dark` / `forest` / `base`）                      |
 | `pi-agent-studio.chatBackgroundImage`          | `string`  | `""`                | 本地图片的绝对路径（校验类型与 ≤ 10 MB），用作聊天面板背景                                                     |

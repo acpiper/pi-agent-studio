@@ -41,6 +41,7 @@ import {
   setCurrentAssistant,
   autoScroll,
   getAutoCollapseThinking,
+  getAutoCollapseWork,
 } from "./globals";
 import { showRewindConfirm, tipBtn } from "./rewind";
 import { enhance } from "./enhance";
@@ -1687,6 +1688,7 @@ export function wrapWorkSegment(userRow: HTMLElement) {
   }
   const det = document.createElement("details");
   det.className = "work-block";
+  if (!getAutoCollapseWork()) det.setAttribute("open", "");
   const summ = document.createElement("summary");
   summ.className = "work-head";
   summ.innerHTML = formatWorkTitle(turns, startTs, endTs, added, removed);

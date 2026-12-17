@@ -6,6 +6,8 @@ All notable changes to **Pi Agent Studio** are documented in this file.
 
 - **Thinking text size**: thinking blocks in the webview chat now use the chat font size instead of a smaller one.
 - **Keep thinking expanded**: new `pi-agent-studio.chatAutoCollapseThinking` setting (default `true`); set it to `false` to keep thinking blocks open after thinking finishes.
+- **Work summary text size**: the "N Turns · Worked for …" summary line in the webview chat now uses the chat font size instead of a smaller one.
+- **Keep work summary expanded**: new `pi-agent-studio.chatAutoCollapseWork` setting (default `true`); set it to `false` to keep the summary of a finished response expanded.
 
 ## [1.4.0] - 2026-10-08
 

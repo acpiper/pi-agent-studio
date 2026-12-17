@@ -46,6 +46,7 @@
   "pi.config.chatFontSize.desc": "webview 聊天面板的字体大小。重新打开面板以应用更改。",
   "pi.config.chatWideMode.desc": "让 webview 聊天占满视图的全部宽度。禁用时，聊天宽度限制为 920 像素。",
   "pi.config.chatAutoCollapseThinking.desc": "模型思考结束后，自动折叠 webview 聊天中的思考块。禁用时，思考块保持展开。",
+  "pi.config.chatAutoCollapseWork.desc": "自动折叠 webview 聊天中已完成回复的“N 轮 · 工作了 …”摘要。禁用时，摘要保持展开。",
   "pi.config.chatSendShortcut.desc": "webview 聊天输入框的发送快捷键。\"enter\"：回车发送、Shift+Enter 换行。\"ctrlEnter\"：Ctrl+Enter（macOS 上为 Cmd+Enter）发送、回车换行。",
   "pi.config.chatSendShortcut.enter": "回车发送，Shift+Enter 换行。",
   "pi.config.chatSendShortcut.ctrlEnter": "Ctrl+Enter（macOS 上为 Cmd+Enter）发送，回车换行。",

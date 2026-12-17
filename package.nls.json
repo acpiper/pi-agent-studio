@@ -46,6 +46,7 @@
   "pi.config.chatFontSize.desc": "Font size for the webview chat panel. Reopen the panel to apply changes.",
   "pi.config.chatWideMode.desc": "Let the webview chat use the full width of its view. When disabled, the chat is limited to 920 px.",
   "pi.config.chatAutoCollapseThinking.desc": "Collapse thinking blocks in the webview chat when the model finishes thinking. When disabled, thinking blocks stay expanded.",
+  "pi.config.chatAutoCollapseWork.desc": "Collapse the \"N Turns · Worked for …\" summary of a finished response in the webview chat. When disabled, the summary stays expanded.",
   "pi.config.chatSendShortcut.desc": "Send shortcut for the webview chat input. \"enter\": Enter sends, Shift+Enter inserts a newline. \"ctrlEnter\": Ctrl+Enter (Cmd+Enter on macOS) sends, Enter inserts a newline.",
   "pi.config.chatSendShortcut.enter": "Enter sends, Shift+Enter for newline.",
   "pi.config.chatSendShortcut.ctrlEnter": "Ctrl+Enter (Cmd+Enter on macOS) sends, Enter for newline.",

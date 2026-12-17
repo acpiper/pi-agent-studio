@@ -1164,7 +1164,7 @@ html.wide .app {
   cursor: pointer;
   list-style: none;
   user-select: none;
-  font-size: var(--chat-fs-12);
+  font-size: var(--chat-fs);
   opacity: 0.75;
   display: flex;
   align-items: center;
