@@ -1,7 +1,10 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { StringDecoder } from "node:string_decoder";
+import { randomBytes, randomUUID } from "node:crypto";
+import { connect, type Socket } from "node:net";
+import { unlinkStaleSocket } from "../bridge/bind.ts";
 import { normalizePiSpawnTarget } from "../pi.ts";
+import { attachJsonlReader } from "./jsonl.ts";
+import { relaySocketPath } from "./relay-socket.ts";
 import { rpcTrace, rpcTraceErr } from "./rpc-trace.ts";
 import type {
   ExtensionUiRequest,
@@ -31,6 +34,8 @@ export interface CreateRpcClientOptions {
   cwd?: string;
   traceTag?: string;
   handlers: RpcClientHandlers;
+  /** Run pi under a detached relay (reconnecting to `relayId` if live). Ignored on Windows. */
+  relay?: { scriptPath: string; relayId?: string };
 }
 
 type Pending = {
@@ -38,64 +43,94 @@ type Pending = {
   reject: (error: Error) => void;
 };
 
+/** How long a relay keeps pi alive with no extension host connected. */
+const RELAY_GRACE_MS = 8 * 60 * 60 * 1000;
+const RELAY_START_TIMEOUT_MS = 10_000;
+const RELAY_ID_PATTERN = /^[0-9a-f]{16}$/;
+
+/** Short id keeps the socket path under the 104-byte macOS sun_path limit. */
+function newRelayId(): string {
+  return randomBytes(8).toString("hex");
+}
+
+function connectSocket(path: string): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(path);
+    socket.once("connect", () => {
+      socket.off("error", reject);
+      resolve(socket);
+    });
+    socket.once("error", reject);
+  });
+}
+
+async function startRelay(
+  options: CreateRpcClientOptions,
+  scriptPath: string,
+  socketPath: string,
+): Promise<Socket> {
+  const target = normalizePiSpawnTarget(options.piPath, options.args);
+  const spec = { command: target.command, args: target.args, cwd: options.cwd };
+  const relay = spawn(
+    process.execPath,
+    [scriptPath, socketPath, String(RELAY_GRACE_MS), JSON.stringify(spec)],
+    {
+      detached: true,
+      stdio: "ignore",
+      env: { ...process.env, ...options.env, ELECTRON_RUN_AS_NODE: "1" },
+    },
+  );
+  relay.unref();
+  let failure: string | undefined;
+  relay.once("error", (err) => {
+    failure ??= err.message;
+  });
+  relay.once("exit", (code, signal) => {
+    failure ??= `Pi relay exited (${signal ?? `code ${code}`})`;
+  });
+  const deadline = Date.now() + RELAY_START_TIMEOUT_MS;
+  while (true) {
+    try {
+      return await connectSocket(socketPath);
+    } catch {
+      if (failure) throw new Error(failure);
+      if (Date.now() > deadline) {
+        relay.kill();
+        throw new Error("Timed out waiting for the pi relay to start");
+      }
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  }
+}
+
+interface RpcTransport {
+  write(line: string): void;
+  stop(): void;
+  /** Leaves pi running (relay only; the direct transport stops pi). */
+  detach(): void;
+}
+
 export async function createRpcClient(options: CreateRpcClientOptions): Promise<RpcClient> {
   const traceTag = options.traceTag ?? "rpc";
-  const target = normalizePiSpawnTarget(options.piPath, options.args);
-  const proc: ChildProcess = spawn(target.command, target.args, {
-    stdio: ["pipe", "pipe", "pipe"],
-    env: { ...process.env, ...options.env },
-    cwd: options.cwd,
-    windowsHide: true,
-  });
-
+  const handlers = options.handlers;
   const pending = new Map<string, Pending>();
   let disposed = false;
+  let detached = false;
 
   const failAll = (message: string) => {
     for (const [, p] of pending) p.reject(new Error(message));
     pending.clear();
   };
 
-  const attachJsonlReader = (
-    stream: NodeJS.ReadableStream | null,
-    onLine: (line: string) => void,
-  ) => {
-    if (!stream) return;
-    const decoder = new StringDecoder("utf8");
-    let buffer = "";
-    stream.on("data", (chunk: Buffer | string) => {
-      buffer += typeof chunk === "string" ? chunk : decoder.write(chunk);
-      while (true) {
-        const nl = buffer.indexOf("\n");
-        if (nl === -1) break;
-        let line = buffer.slice(0, nl);
-        buffer = buffer.slice(nl + 1);
-        if (line.endsWith("\r")) line = line.slice(0, -1);
-        if (line.length > 0) onLine(line);
-      }
-    });
-    stream.on("end", () => {
-      buffer += decoder.end();
-      if (buffer.length > 0) {
-        let line = buffer;
-        if (line.endsWith("\r")) line = line.slice(0, -1);
-        if (line.length > 0) onLine(line);
-      }
-    });
+  const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
+    failAll("Pi RPC process exited");
+    handlers.onExit(code, signal);
   };
 
-  attachJsonlReader(proc.stdout, (line) => {
+  const onPiLine = (line: string, msg: { type?: unknown }) => {
     rpcTrace(traceTag, "in", line);
-    let msg: unknown;
-    try {
-      msg = JSON.parse(line);
-    } catch {
-      return;
-    }
-    if (!msg || typeof msg !== "object") return;
-    const obj = msg as { type?: string };
-    if (obj.type === "response") {
-      const resp = obj as RpcResponse;
+    if (msg.type === "response") {
+      const resp = msg as RpcResponse;
       const key = resp.id;
       const p = key !== undefined ? pending.get(String(key)) : undefined;
       if (p) {
@@ -103,32 +138,180 @@ export async function createRpcClient(options: CreateRpcClientOptions): Promise<
         if (resp.success) p.resolve(resp.data);
         else p.reject(new Error(resp.error ?? `RPC command "${resp.command}" failed`));
       }
-    } else if (obj.type === "extension_ui_request") {
-      options.handlers.onExtensionUiRequest(obj as ExtensionUiRequest);
+    } else if (msg.type === "extension_ui_request") {
+      handlers.onExtensionUiRequest(msg as ExtensionUiRequest);
     } else {
-      options.handlers.onEvent(obj as RpcEvent);
+      handlers.onEvent(msg as RpcEvent);
     }
-  });
+  };
 
-  attachJsonlReader(proc.stderr, (line) => {
-    rpcTraceErr(traceTag, line);
-  });
+  const parseLine = (line: string): { type?: unknown } | undefined => {
+    try {
+      const msg: unknown = JSON.parse(line);
+      return msg && typeof msg === "object" ? msg : undefined;
+    } catch {
+      return undefined;
+    }
+  };
 
-  proc.on("error", (err) => {
-    options.handlers.onError(err);
-    failAll(err.message);
-  });
-  proc.on("exit", (code, signal) => {
-    failAll("Pi RPC process exited");
-    options.handlers.onExit(code, signal);
-  });
+  const createDirectTransport = (): RpcTransport => {
+    const target = normalizePiSpawnTarget(options.piPath, options.args);
+    const proc: ChildProcess = spawn(target.command, target.args, {
+      stdio: ["pipe", "pipe", "pipe"],
+      env: { ...process.env, ...options.env },
+      cwd: options.cwd,
+      windowsHide: true,
+    });
+    attachJsonlReader(proc.stdout, (line) => {
+      const msg = parseLine(line);
+      if (msg) onPiLine(line, msg);
+    });
+    attachJsonlReader(proc.stderr, (line) => rpcTraceErr(traceTag, line));
+    proc.on("error", (err) => {
+      handlers.onError(err);
+      failAll(err.message);
+    });
+    proc.on("exit", onExit);
+    const stop = () => {
+      if (proc.pid === undefined || proc.killed) return;
+      if (process.platform === "win32") {
+        try {
+          spawnSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], { windowsHide: true });
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        proc.kill();
+      } catch {
+        // ignore
+      }
+    };
+    return {
+      write: (line) => {
+        if (!proc.stdin || proc.stdin.destroyed) throw new Error("Pi RPC process is not running");
+        proc.stdin.write(line);
+      },
+      stop,
+      detach: stop,
+    };
+  };
+
+  const createSocketTransport = (
+    socket: Socket,
+    isReconnect = false,
+  ): RpcTransport & { accepted: Promise<boolean> } => {
+    let exited = false;
+    let received = false;
+    let settleAccepted: (ok: boolean) => void = () => {};
+    const accepted = new Promise<boolean>((resolve) => (settleAccepted = resolve));
+    attachJsonlReader(socket, (line) => {
+      if (!received) {
+        received = true;
+        settleAccepted(true);
+      }
+      const msg = parseLine(line);
+      if (!msg) return;
+      if (msg.type === "relay_stderr") {
+        rpcTraceErr(traceTag, String((msg as { line?: unknown }).line ?? ""));
+      } else if (msg.type === "relay_exit") {
+        exited = true;
+        const exit = msg as {
+          code?: number | null;
+          signal?: NodeJS.Signals | null;
+          error?: string;
+        };
+        if (exit.error) handlers.onError(new Error(exit.error));
+        onExit(exit.code ?? null, exit.signal ?? null);
+      } else {
+        onPiLine(line, msg);
+      }
+    });
+    socket.on("error", () => {
+      // "close" follows and reports the disconnect.
+    });
+    socket.on("close", () => {
+      if (isReconnect && !received) {
+        // A relay that is shutting down drops new connections unread.
+        settleAccepted(false);
+        return;
+      }
+      if (exited) return;
+      if (disposed || detached) failAll("Pi RPC client disposed");
+      else onExit(null, null);
+    });
+    return {
+      accepted,
+      write: (line) => {
+        if (socket.destroyed || !socket.writable) throw new Error("Pi RPC process is not running");
+        socket.write(line);
+      },
+      stop: () => {
+        if (!socket.destroyed && socket.writable) socket.write('{"type":"relay_shutdown"}\n');
+        socket.end();
+      },
+      detach: () => {
+        socket.end();
+      },
+    };
+  };
+
+  const createFailedTransport = (err: Error): RpcTransport => {
+    setTimeout(() => {
+      handlers.onError(err);
+      onExit(null, null);
+    });
+    return {
+      write: () => {
+        throw new Error("Pi RPC process is not running");
+      },
+      stop: () => {},
+      detach: () => {},
+    };
+  };
+
+  let relayId: string | undefined;
+  let reconnected = false;
+  let startError = new Error("Pi relay did not start");
+  let transport: RpcTransport;
+  if (options.relay && process.platform !== "win32") {
+    const savedId = options.relay.relayId;
+    if (savedId && RELAY_ID_PATTERN.test(savedId)) {
+      const savedPath = relaySocketPath(savedId);
+      try {
+        const candidate = createSocketTransport(await connectSocket(savedPath), true);
+        // Any reply proves the relay kept the connection.
+        candidate.write(
+          JSON.stringify({ type: "get_state", id: `relay-probe-${randomUUID()}` }) + "\n",
+        );
+        if (await candidate.accepted) {
+          transport = candidate;
+          relayId = savedId;
+          reconnected = true;
+        }
+      } catch {
+        await unlinkStaleSocket(savedPath);
+      }
+    }
+    if (!reconnected) {
+      relayId = newRelayId();
+      let socket: Socket | undefined;
+      try {
+        socket = await startRelay(options, options.relay.scriptPath, relaySocketPath(relayId));
+      } catch (e) {
+        relayId = undefined;
+        startError = e instanceof Error ? e : new Error(String(e));
+      }
+      transport = socket ? createSocketTransport(socket) : createFailedTransport(startError);
+    }
+  } else {
+    transport = createDirectTransport();
+  }
 
   const send = (command: Record<string, unknown>): void => {
-    if (disposed || !proc.stdin || proc.stdin.destroyed) {
-      throw new Error("Pi RPC process is not running");
-    }
+    if (disposed || detached) throw new Error("Pi RPC process is not running");
     const json = JSON.stringify(command);
-    proc.stdin.write(json + "\n");
+    transport.write(json + "\n");
     rpcTrace(traceTag, "out", json);
   };
 
@@ -170,26 +353,18 @@ export async function createRpcClient(options: CreateRpcClientOptions): Promise<
   };
 
   const dispose = (): Promise<void> => {
-    if (disposed) return Promise.resolve();
+    if (disposed || detached) return Promise.resolve();
     disposed = true;
     failAll("Pi RPC client disposed");
-    if (proc.pid !== undefined && !proc.killed) {
-      if (process.platform === "win32") {
-        try {
-          spawnSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], {
-            windowsHide: true,
-          });
-        } catch {
-          // ignore
-        }
-      }
-      try {
-        proc.kill();
-      } catch {
-        // ignore
-      }
-    }
+    transport.stop();
     return Promise.resolve();
+  };
+
+  const detach = (): void => {
+    if (disposed || detached) return;
+    detached = true;
+    failAll("Pi RPC client detached");
+    transport.detach();
   };
 
   return {
@@ -235,5 +410,8 @@ export async function createRpcClient(options: CreateRpcClientOptions): Promise<
     fork: (entryId) => request<{ text: string; cancelled: boolean }>({ type: "fork", entryId }),
     respondExtensionUi,
     dispose,
+    detach,
+    relayId,
+    reconnected,
   } satisfies RpcClient;
 }

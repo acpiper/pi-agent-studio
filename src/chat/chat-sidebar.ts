@@ -7,6 +7,7 @@
 // starter screen with a button, or `pi-agent-studio.openInSidebar` is run),
 // so merely opening the container costs nothing.
 
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { sep } from "node:path";
 import * as vscode from "vscode";
@@ -15,6 +16,7 @@ import { getLocale, t } from "../i18n.ts";
 import { resolveUiMode } from "../ui-mode.ts";
 import { getChatWebviewHtml, resolveChatBackground } from "./chat-webview.ts";
 import { createChatSession, type ChatHost, type ChatSession } from "./chat-session.ts";
+import { relaySocketPath } from "./relay-socket.ts";
 
 export const SIDEBAR_VIEW_ID = "pi-agent-studio.chatSidebar";
 
@@ -52,6 +54,14 @@ interface SidebarChatOptions {
   newSession?: boolean;
 }
 
+const SIDEBAR_RELAY_KEY = "pi-agent-studio.sidebarChatRelay";
+
+interface SidebarRelayRecord {
+  relayId: string;
+  sessionFile?: string;
+}
+
+let relayStore: vscode.Memento | undefined;
 let sidebarState: SidebarState | undefined;
 let currentHost: ChatHost | undefined;
 let pendingSession: Promise<ChatSession | undefined> | undefined;
@@ -133,6 +143,23 @@ document.getElementById("start").addEventListener("click", () => vscode.postMess
 </html>`;
 }
 
+/** The relay unlinks its socket on exit, so an existing socket means a live pi. */
+function liveSidebarRelay(): SidebarRelayRecord | undefined {
+  const record = relayStore?.get<SidebarRelayRecord>(SIDEBAR_RELAY_KEY);
+  if (!record || typeof record.relayId !== "string") return undefined;
+  if (existsSync(relaySocketPath(record.relayId))) return record;
+  void relayStore?.update(SIDEBAR_RELAY_KEY, undefined);
+  return undefined;
+}
+
+function persistSidebarRelay(): void {
+  const session = sidebarState?.session;
+  const record: SidebarRelayRecord | undefined = session?.relayId
+    ? { relayId: session.relayId, sessionFile: session.sessionFile }
+    : undefined;
+  void relayStore?.update(SIDEBAR_RELAY_KEY, record);
+}
+
 function makeHost(webviewView: vscode.WebviewView): ChatHost {
   let viewDisposed = false;
   const host: ChatHost = {
@@ -154,15 +181,23 @@ function ensureSidebarSession(opts: SidebarChatOptions): Promise<ChatSession | u
   pendingSession ??= (async () => {
     const host = currentHost;
     if (!host) return undefined;
+    const stored = liveSidebarRelay();
     const session = await createChatSession({
       extensionUri: opts.extensionUri,
       bridgeConfig: opts.bridgeConfig,
-      sessionFile: opts.sessionFile,
+      sessionFile: opts.sessionFile ?? stored?.sessionFile,
+      relayId: stored?.relayId,
       cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
       traceTag: "sidebar",
       host,
+      onSessionFile: persistSidebarRelay,
+      onRelayId: persistSidebarRelay,
+      onExit: () => void relayStore?.update(SIDEBAR_RELAY_KEY, undefined),
     });
-    if (session) sidebarState = { ...sidebarState, session };
+    if (session) {
+      sidebarState = { ...sidebarState, session };
+      persistSidebarRelay();
+    }
     pendingSession = undefined;
     return session;
   })();
@@ -181,8 +216,9 @@ async function startSidebarSession(
 }
 
 export function createChatSidebarViewProvider(
-  opts: SidebarChatOptions,
+  opts: SidebarChatOptions & { workspaceState: vscode.Memento },
 ): vscode.WebviewViewProvider {
+  relayStore = opts.workspaceState;
   return {
     resolveWebviewView(webviewView: vscode.WebviewView) {
       webviewView.webview.options = {
@@ -254,6 +290,9 @@ export function createChatSidebarViewProvider(
 
       if (sidebarState.session) {
         sidebarState.session.attach(host);
+      } else if (liveSidebarRelay()) {
+        // pi survived an extension host restart: reconnect without waiting for a click.
+        void startSidebarSession(webviewView, host, opts);
       }
 
       webviewView.onDidDispose(() => {
@@ -331,9 +370,9 @@ export async function openSidebarChat(opts: SidebarChatOptions): Promise<void> {
   void view.show(true);
 }
 
-export function disposeSidebarChat(): void {
+export function detachSidebarChat(): void {
   if (sidebarState?.session) {
-    sidebarState.session.dispose();
+    sidebarState.session.detach();
   }
   sidebarState = undefined;
   currentHost = undefined;

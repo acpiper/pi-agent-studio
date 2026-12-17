@@ -25,6 +25,7 @@ let bridgeRestartTimer: NodeJS.Timeout | undefined;
 
 const BRIDGE_SETTING = "pi-agent-studio.bridgeSocket";
 const BRIDGE_SETTLE_MS = 1000;
+const WINDOW_SESSION_KEY = "pi-agent-studio.windowSessionId";
 
 async function startBridge(
   context: vscode.ExtensionContext,
@@ -354,7 +355,11 @@ export async function activate(context: vscode.ExtensionContext) {
       "pi-agent-studio.chatSidebar",
       lazyViewProvider(async () => {
         const { createChatSidebarViewProvider } = await import("./chat/chat-sidebar.ts");
-        return createChatSidebarViewProvider({ extensionUri, bridgeConfig });
+        return createChatSidebarViewProvider({
+          extensionUri,
+          bridgeConfig,
+          workspaceState: context.workspaceState,
+        });
       }),
     ),
   );
@@ -370,32 +375,34 @@ export async function activate(context: vscode.ExtensionContext) {
 
   if (bridgeConfig) void sessions.restore(extensionUri, bridgeConfig);
   // Chat tabs present at activation were persisted by VS Code and are revived by the serializer.
-  if (resolveUiMode() === "webview" && !hasPiChatTab()) {
-    void chatTracker.restore(async (sessionFile, panelId) => {
+  // vscode.env.sessionId survives an extension host restart but not a window reload.
+  const hostRestarted = context.workspaceState.get(WINDOW_SESSION_KEY) === vscode.env.sessionId;
+  void context.workspaceState.update(WINDOW_SESSION_KEY, vscode.env.sessionId);
+  if (resolveUiMode() === "webview" && hostRestarted && hasPiChatTab()) {
+    void (async () => {
+      const { reopenChatPanelsAfterHostRestart } = await import("./chat/chat-panel.ts");
+      await reopenChatPanelsAfterHostRestart({ extensionUri, bridgeConfig, tracker: chatTracker });
+    })();
+  } else if (resolveUiMode() === "webview" && !hasPiChatTab()) {
+    void chatTracker.restore(async (entry) => {
       const { openChatPanel } = await import("./chat/chat-panel.ts");
-      await openChatPanel({
-        extensionUri,
-        bridgeConfig,
-        tracker: chatTracker,
-        sessionFile,
-        panelId,
-      });
+      await openChatPanel({ extensionUri, bridgeConfig, tracker: chatTracker, ...entry });
     });
   }
 }
 
 export async function deactivate() {
   try {
-    const { disposeAllChatPanels } = await import("./chat/chat-panel.ts");
-    disposeAllChatPanels();
+    const { detachAllChatPanels } = await import("./chat/chat-panel.ts");
+    detachAllChatPanels();
   } catch {
-    // chat module never loaded — nothing to dispose
+    // chat module never loaded — nothing to detach
   }
   try {
-    const { disposeSidebarChat } = await import("./chat/chat-sidebar.ts");
-    disposeSidebarChat();
+    const { detachSidebarChat } = await import("./chat/chat-sidebar.ts");
+    detachSidebarChat();
   } catch {
-    // sidebar chat module never loaded — nothing to dispose
+    // sidebar chat module never loaded — nothing to detach
   }
   disposeRpcTrace();
   for (const terminal of vscode.window.terminals) {

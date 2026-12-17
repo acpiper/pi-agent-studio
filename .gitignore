@@ -3,6 +3,7 @@ node_modules
 .env*
 .claude
 dist
+dist-relay
 *.vsix
 pi-chat/src/model-icons-data.ts
 src/chat/chat-dist.html
