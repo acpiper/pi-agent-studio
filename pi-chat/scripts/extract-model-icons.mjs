@@ -2,7 +2,7 @@
 // (devDependency of pi-chat) and generates pi-chat/src/model-icons-data.ts.
 //
 // Run before every pi-chat build (see pi-chat/package.json). Reads
-// node_modules/@lobehub/icons/es/<Vendor>/components/Mono.js and pulls every
+// node_modules/@lobehub/icons/es/<Vendor>/components/Mono.mjs and pulls every
 // `d: "..."` path string via regex, then emits a TS module consumed by the
 // webview chat panel (model icons in composer + message timestamps).
 import fs from "node:fs";
@@ -71,7 +71,7 @@ const ENTRIES = [
 const D_PATH_RE = /d:\s*("(?:[^"\\]|\\.)*")/g;
 
 function extractPaths(vendor) {
-  const file = path.join(pkgJsonPath, "../es", vendor, "components", "Mono.js");
+  const file = path.join(pkgJsonPath, "../es", vendor, "components", "Mono.mjs");
   const src = fs.readFileSync(file, "utf8");
   const paths = [];
   D_PATH_RE.lastIndex = 0;

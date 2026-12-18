@@ -12,7 +12,6 @@
  * correct for that point in history.
  */
 
-import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { Text, truncateToWidth } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
@@ -60,7 +59,10 @@ interface TodoActionResult {
 const textBlock = (s: string): TextBlock => ({ type: "text" as const, text: s });
 
 const TodoParams = Type.Object({
-  action: StringEnum(["list", "add", "toggle", "clear"] as const),
+  action: Type.Unsafe<TodoArgs["action"]>({
+    type: "string",
+    enum: ["list", "add", "toggle", "clear"],
+  }),
   texts: Type.Optional(Type.Array(Type.String(), { description: "Todo texts (for add, >=1)" })),
   ids: Type.Optional(Type.Array(Type.Number(), { description: "Todo IDs (for toggle, >=1)" })),
 });
