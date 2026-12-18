@@ -10,10 +10,10 @@ English | [简体中文](README.zh-CN.md)
 
 </div>
 
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/johnny-zhao.pi-agent-studio?label=VS%20Code%20Marketplace&color=blue)](https://marketplace.visualstudio.com/items?itemName=johnny-zhao.pi-agent-studio)
-[![Open VSX](https://img.shields.io/open-vsx/v/johnny-zhao/pi-agent-studio?label=Open%20VSX&color=purple)](https://open-vsx.org/extension/johnny-zhao/pi-agent-studio)
-[![License](https://img.shields.io/github/license/JohnnyZ93/pi-agent-studio?color=orange&label=License)](https://github.com/JohnnyZ93/pi-agent-studio/blob/main/LICENSE)
-[![Stars](https://img.shields.io/github/stars/JohnnyZ93/pi-agent-studio?style=social)](https://github.com/JohnnyZ93/pi-agent-studio)
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/acpiper.pi-agent-studio?label=VS%20Code%20Marketplace&color=blue)](https://marketplace.visualstudio.com/items?itemName=acpiper.pi-agent-studio)
+[![Open VSX](https://img.shields.io/open-vsx/v/acpiper/pi-agent-studio?label=Open%20VSX&color=purple)](https://open-vsx.org/extension/acpiper/pi-agent-studio)
+[![License](https://img.shields.io/github/license/acpiper/pi-agent-studio?color=orange&label=License)](https://github.com/acpiper/pi-agent-studio/blob/main/LICENSE)
+[![Stars](https://img.shields.io/github/stars/acpiper/pi-agent-studio?style=social)](https://github.com/acpiper/pi-agent-studio)
 
 ## Features
 

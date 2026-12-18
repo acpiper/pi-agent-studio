@@ -2,6 +2,10 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [2.0.1] - 2026-12-17
+
+- **Extension ID changed to `acpiper.pi-agent-studio`**: the publisher is now `acpiper` (was `johnny-zhao`). VS Code treats this as a new extension: uninstall `johnny-zhao.pi-agent-studio`, then install the new `.vsix`. Extension-scoped state stored under the old ID (such as `workspaceState` and `globalState`) does not carry over. Settings under `pi-agent-studio.*` are not affected.
+
 ## [2.0.0] - 2026-12-17
 
 - **Removed the bundled `subagent` extension** (breaking): the `subagent` tool, the built-in `explore` and `general` agents, the **Agents** tab of the Settings panel, and the chat rendering of `subagent` results are gone. `subagent` is no longer a valid value of `pi-agent-studio.disabledTools`, and the extension no longer sets `PI_VSCODE_BUILTIN_AGENTS_DIR` or `PI_VSCODE_MCP_ENABLED`. Agent files in `~/.pi/agent/agents` and `.pi/agents` are not touched. To keep subagents, install a pi subagent package.
