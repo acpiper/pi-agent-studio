@@ -7,7 +7,7 @@ import { t } from "../i18n.ts";
 
 const LINK_HOME = "https://pi.dev";
 const LINK_PACKAGES = "https://pi.dev/packages";
-const LINK_GITHUB = "https://github.com/JohnnyZ93/pi-agent-studio";
+const LINK_GITHUB = "https://github.com/acpiper/pi-agent-studio";
 
 export function createSettingsViewProvider(): vscode.WebviewViewProvider {
   return {

@@ -5,7 +5,7 @@ import { findPiBinary, normalizePiSpawnTarget } from "../pi.ts";
 
 const execFileAsync = promisify(execFile);
 
-const EXTENSION_ID = "johnny-zhao.pi-agent-studio";
+const EXTENSION_ID = "acpiper.pi-agent-studio";
 
 /**
  * Run a system command resolved from PATH, tolerating Windows shims
