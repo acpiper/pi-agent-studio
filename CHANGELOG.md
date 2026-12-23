@@ -2,6 +2,12 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [2.0.2] - 2026-12-23
+
+- **Recover a chat that hangs in "running"**: when Stop gets no answer from pi within 10 seconds, the chat now asks whether to restart pi. A restart keeps the conversation (it reopens the session) and loses the current turn. A failed Stop shows an error instead of failing silently.
+- **Reopening a chat no longer waits forever on a stuck pi**: when a saved relay accepts the connection but pi does not answer within 15 seconds, the extension stops that relay and starts a new pi on the same session.
+- **The relay now kills a pi that ignores SIGTERM**: after `relay_shutdown` or the 8-hour grace period, the relay sends SIGKILL if pi is still alive 5 seconds later.
+
 ## [2.0.1] - 2026-12-17
 
 - **Extension ID changed to `acpiper.pi-agent-studio`**: the publisher is now `acpiper` (was `johnny-zhao`). VS Code treats this as a new extension: uninstall `johnny-zhao.pi-agent-studio`, then install the new `.vsix`. Extension-scoped state stored under the old ID (such as `workspaceState` and `globalState`) does not carry over. Settings under `pi-agent-studio.*` are not affected.
