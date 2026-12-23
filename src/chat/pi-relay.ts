@@ -77,7 +77,7 @@ async function main(): Promise<void> {
     clearTimeout(graceTimer);
     server.close(); // libuv unlinks the socket file on close
     client?.end();
-    for (const id of [...pendingDialogs.keys()]) forgetDialog(id);
+    for (const id of pendingDialogs.keys()) forgetDialog(id);
     setTimeout(() => process.exit(0), 1000).unref();
   };
 
@@ -105,7 +105,7 @@ async function main(): Promise<void> {
             : undefined;
         pendingDialogs.set(id, { line, expiry });
       } else if (record.type === "agent_settled") {
-        for (const id of [...pendingDialogs.keys()]) forgetDialog(id);
+        for (const id of pendingDialogs.keys()) forgetDialog(id);
       }
       writeToClient(line);
     });
