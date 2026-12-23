@@ -32,6 +32,12 @@ process.stdin.on("data", (chunk) => {
 process.stdin.on("end", () => process.exit(0));
 `;
 
+// Reads stdin and never answers, like a pi that hangs after an error.
+const SILENT_PI = `
+process.stdin.resume();
+process.stdin.on("end", () => process.exit(0));
+`;
+
 const cleanups: Array<() => void | Promise<void>> = [];
 
 afterEach(async () => {
@@ -63,16 +69,20 @@ function recordingHandlers() {
   return { exits, handlers };
 }
 
-async function connectClient(relayId: string, handlers: RpcClientHandlers): Promise<RpcClient> {
+async function connectClient(
+  relayId: string,
+  handlers: RpcClientHandlers,
+  opts: { fakePi?: string; probeTimeoutMs?: number } = {},
+): Promise<RpcClient> {
   const dir = mkdtempSync(join(tmpdir(), "rpc-client-test-"));
   const fakePi = join(dir, "fake-pi.cjs");
-  writeFileSync(fakePi, FAKE_PI);
+  writeFileSync(fakePi, opts.fakePi ?? FAKE_PI);
   const client = await createRpcClient({
     piPath: process.execPath,
     args: [fakePi],
     cwd: dir,
     handlers,
-    relay: { scriptPath: RELAY_SCRIPT, relayId },
+    relay: { scriptPath: RELAY_SCRIPT, relayId, probeTimeoutMs: opts.probeTimeoutMs },
   });
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   cleanups.push(() => client.dispose());
@@ -172,6 +182,25 @@ describe("createRpcClient relay transport", () => {
     expect(client.reconnected).toBe(false);
     expect(client.relayId).not.toBe(savedId);
     await client.request({ type: "whoami" });
+    expect(exits).toEqual([]);
+  });
+
+  it("replaces a saved relay whose pi never answers the reconnect probe", async () => {
+    const wedged = await connectClient(newRelayId(), recordingHandlers().handlers, {
+      fakePi: SILENT_PI,
+    });
+    const wedgedId = wedged.relayId!;
+    wedged.detach();
+    const wedgedSocket = relaySocketPath(wedgedId);
+
+    const { exits, handlers } = recordingHandlers();
+    const client = await connectClient(wedgedId, handlers, { probeTimeoutMs: 300 });
+    expect(client.reconnected).toBe(false);
+    expect(client.relayId).not.toBe(wedgedId);
+    const { pid } = await client.request<{ pid: number }>({ type: "whoami" });
+    expect(pid).toBeGreaterThan(0);
+    // The abandoned relay stops its pi, so two pis never share the session file.
+    await waitFor(() => (existsSync(wedgedSocket) ? undefined : true));
     expect(exits).toEqual([]);
   });
 });

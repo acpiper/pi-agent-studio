@@ -35,7 +35,7 @@ export interface CreateRpcClientOptions {
   traceTag?: string;
   handlers: RpcClientHandlers;
   /** Run pi under a detached relay (reconnecting to `relayId` if live). Ignored on Windows. */
-  relay?: { scriptPath: string; relayId?: string };
+  relay?: { scriptPath: string; relayId?: string; probeTimeoutMs?: number };
 }
 
 type Pending = {
@@ -46,6 +46,8 @@ type Pending = {
 /** How long a relay keeps pi alive with no extension host connected. */
 const RELAY_GRACE_MS = 8 * 60 * 60 * 1000;
 const RELAY_START_TIMEOUT_MS = 10_000;
+/** How long a reconnect waits for pi to answer before the relay counts as wedged. */
+const RELAY_PROBE_TIMEOUT_MS = 15_000;
 const RELAY_ID_PATTERN = /^[0-9a-f]{16}$/;
 
 /** Short id keeps the socket path under the 104-byte macOS sun_path limit. */
@@ -108,6 +110,15 @@ interface RpcTransport {
   stop(): void;
   /** Leaves pi running (relay only; the direct transport stops pi). */
   detach(): void;
+}
+
+/** Resolves false if `promise` has not settled within `ms`. */
+function orFalseAfter(promise: Promise<boolean>, ms: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 export async function createRpcClient(options: CreateRpcClientOptions): Promise<RpcClient> {
@@ -200,12 +211,14 @@ export async function createRpcClient(options: CreateRpcClientOptions): Promise<
   const createSocketTransport = (
     socket: Socket,
     isReconnect = false,
-  ): RpcTransport & { accepted: Promise<boolean> } => {
+  ): RpcTransport & { accepted: Promise<boolean>; abandon(): void } => {
     let exited = false;
     let received = false;
+    let abandoned = false;
     let settleAccepted: (ok: boolean) => void = () => {};
     const accepted = new Promise<boolean>((resolve) => (settleAccepted = resolve));
     attachJsonlReader(socket, (line) => {
+      if (abandoned) return;
       if (!received) {
         received = true;
         settleAccepted(true);
@@ -231,6 +244,7 @@ export async function createRpcClient(options: CreateRpcClientOptions): Promise<
       // "close" follows and reports the disconnect.
     });
     socket.on("close", () => {
+      if (abandoned) return;
       if (isReconnect && !received) {
         // A relay that is shutting down drops new connections unread.
         settleAccepted(false);
@@ -242,6 +256,12 @@ export async function createRpcClient(options: CreateRpcClientOptions): Promise<
     });
     return {
       accepted,
+      abandon: () => {
+        abandoned = true;
+        settleAccepted(false);
+        if (!socket.destroyed && socket.writable) socket.write('{"type":"relay_shutdown"}\n');
+        socket.end();
+      },
       write: (line) => {
         if (socket.destroyed || !socket.writable) throw new Error("Pi RPC process is not running");
         socket.write(line);
@@ -284,10 +304,14 @@ export async function createRpcClient(options: CreateRpcClientOptions): Promise<
         candidate.write(
           JSON.stringify({ type: "get_state", id: `relay-probe-${randomUUID()}` }) + "\n",
         );
-        if (await candidate.accepted) {
+        const probeTimeoutMs = options.relay.probeTimeoutMs ?? RELAY_PROBE_TIMEOUT_MS;
+        if (await orFalseAfter(candidate.accepted, probeTimeoutMs)) {
           transport = candidate;
           relayId = savedId;
           reconnected = true;
+        } else {
+          // A pi that never answers is wedged: stop it so two pis never share the session file.
+          candidate.abandon();
         }
       } catch {
         await unlinkStaleSocket(savedPath);
