@@ -2,6 +2,7 @@
 // webview<->extension message handling. The same session logic backs either a
 // WebviewPanel (editor tab) or a WebviewView (sidebar).
 
+import { randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -22,6 +23,7 @@ import type {
 import { createRpcClient } from "./rpc-client.ts";
 import { mergeBuiltinCommands, parseBuiltin } from "./builtin-commands.ts";
 import { readPiChangelog } from "./pi-changelog.ts";
+import { stopTurn } from "./stop-turn.ts";
 
 export interface ChatSessionUpdate {
   rename?: string;
@@ -43,6 +45,8 @@ export interface ChatSessionOptions {
   cwd?: string;
   traceTag: string;
   host: ChatHost;
+  /** How long Stop waits for pi before offering a restart. */
+  stopTimeoutMs?: number;
   /** Host-side bookkeeping when the session file becomes known (panels persist it). */
   onSessionFile?: (
     sessionFile: string | undefined,
@@ -129,6 +133,7 @@ function parseMcpStatus(text: string): McpStatusServer[] {
   return servers;
 }
 const BTW_ABORT_TITLE = "Pi Btw Abort";
+const DEFAULT_STOP_TIMEOUT_MS = 10_000;
 const DIFF_PANEL_TITLE = "Pi Diff";
 
 const allSessions = new Set<ChatSession>();
@@ -274,6 +279,7 @@ export async function createChatSession(
   let historyLoaded = false;
   let historyLoading: Promise<void> | null = null;
   let rpc: RpcClient;
+  let restartDialogId: string | undefined;
 
   const cwd = opts.cwd ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 
@@ -375,6 +381,26 @@ export async function createChatSession(
       }
     }
     void sendContextUsage();
+  }
+
+  function errorText(e: unknown): string {
+    return e instanceof Error ? e.message : String(e);
+  }
+
+  function offerRestart(): void {
+    if (sessionDisposed || restartDialogId) return;
+    restartDialogId = randomUUID();
+    host.postMessage({
+      type: "dialog",
+      request: {
+        type: "extension_ui_request",
+        id: restartDialogId,
+        method: "confirm",
+        title: "Pi is not responding",
+        message:
+          "Pi did not stop the current turn in time. Restart Pi? The conversation is kept; the current turn is lost.",
+      },
+    });
   }
 
   function toast(text: string, kind?: "info" | "success" | "error" | "warning"): void {
@@ -622,9 +648,10 @@ export async function createChatSession(
     // Other fire-and-forget methods (setStatus, setTitle, ...) are ignored.
   }
 
-  async function reloadSession(): Promise<void> {
-    if (streaming || sessionDisposed) return;
-    if (!currentSessionFile) {
+  // `force` restarts pi mid-turn; it is for a pi that no longer answers.
+  async function reloadSession(force = false): Promise<void> {
+    if ((streaming && !force) || sessionDisposed) return;
+    if (!currentSessionFile && !force) {
       toast("This session has not been saved yet.", "error");
       return;
     }
@@ -632,8 +659,12 @@ export async function createChatSession(
       await rpc.dispose();
       rpc = await bootRpc(currentSessionFile);
       opts.onRelayId?.(rpc.relayId);
+      if (force) {
+        updateStreamingState(false);
+        host.postMessage({ type: "event", event: { type: "agent_settled" } });
+      }
       await hydrate();
-      toast("Session reloaded", "success");
+      toast(force ? "Pi restarted" : "Session reloaded", "success");
     } catch (e) {
       if (!sessionDisposed) {
         host.postMessage({
@@ -666,13 +697,20 @@ export async function createChatSession(
           });
         }
         break;
-      case "abort":
+      case "abort": {
+        const current = rpc;
         try {
-          await rpc.abort();
-        } catch {
-          // ignore
+          const result = await stopTurn(
+            () => current.abort(),
+            opts.stopTimeoutMs ?? DEFAULT_STOP_TIMEOUT_MS,
+          );
+          if (result === "unresponsive") offerRestart();
+        } catch (e) {
+          // A restart replaces the client and fails its pending requests.
+          if (current === rpc) toast(`Could not stop Pi: ${errorText(e)}`, "error");
         }
         break;
+      }
       case "clearQueue":
         try {
           await rpc.clearQueue();
@@ -890,6 +928,11 @@ export async function createChatSession(
         }
         break;
       case "dialogResponse":
+        if (msg.id === restartDialogId) {
+          restartDialogId = undefined;
+          if (msg.confirmed) void reloadSession(true);
+          break;
+        }
         rpc.respondExtensionUi(String(msg.id ?? ""), {
           value: msg.value as string | undefined,
           confirmed: msg.confirmed as boolean | undefined,

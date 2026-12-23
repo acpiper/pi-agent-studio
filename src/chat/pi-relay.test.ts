@@ -27,6 +27,8 @@ process.stdin.on("data", (chunk) => {
     } else if (m.type === "dialog") {
       out({ type: "extension_ui_request", id: m.dialogId, method: m.method, title: m.dialogId,
         ...(m.timeout ? { timeout: m.timeout } : {}) });
+    } else if (m.type === "ignoreSigterm") {
+      process.on("SIGTERM", () => {});
     } else if (m.type === "settle") {
       out({ type: "agent_settled" });
     } else if (m.type === "extension_ui_response") {
@@ -240,6 +242,18 @@ describe("pi-relay", () => {
     expect(isAlive(pid)).toBe(false);
     expect(existsSync(relay.socketPath)).toBe(false);
   });
+
+  it("kills a pi that ignores SIGTERM after relay_shutdown", async () => {
+    const relay = startRelay();
+    const client = await connectClient(relay);
+    client.send({ type: "ignoreSigterm" });
+    const { pid } = await echo(client, "1");
+    client.send({ type: "relay_shutdown" });
+    const exit = await client.next((r) => r.type === "relay_exit", 10_000);
+    expect(exit.signal).toBe("SIGKILL");
+    expect(await relay.exited).toBe(0);
+    expect(isAlive(pid)).toBe(false);
+  }, 15_000);
 
   it("reports pi exit with relay_exit, then exits and removes the socket", async () => {
     const relay = startRelay();

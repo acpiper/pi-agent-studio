@@ -13,6 +13,7 @@ interface RelaySpec {
 }
 
 const DIALOG_METHODS = new Set(["select", "confirm", "input", "editor"]);
+const KILL_DELAY_MS = 5000;
 
 function parseRecord(line: string): {
   type?: unknown;
@@ -58,6 +59,10 @@ async function main(): Promise<void> {
       shutdown();
     } else if (pi.exitCode === null && pi.signalCode === null) {
       pi.kill("SIGTERM");
+      // A wedged pi ignores SIGTERM and would otherwise outlive the relay's stop request.
+      setTimeout(() => {
+        if (pi?.exitCode === null && pi.signalCode === null) pi.kill("SIGKILL");
+      }, KILL_DELAY_MS).unref();
     }
   };
 
@@ -72,7 +77,7 @@ async function main(): Promise<void> {
     clearTimeout(graceTimer);
     server.close(); // libuv unlinks the socket file on close
     client?.end();
-    for (const id of [...pendingDialogs.keys()]) forgetDialog(id);
+    for (const id of pendingDialogs.keys()) forgetDialog(id);
     setTimeout(() => process.exit(0), 1000).unref();
   };
 
@@ -100,7 +105,7 @@ async function main(): Promise<void> {
             : undefined;
         pendingDialogs.set(id, { line, expiry });
       } else if (record.type === "agent_settled") {
-        for (const id of [...pendingDialogs.keys()]) forgetDialog(id);
+        for (const id of pendingDialogs.keys()) forgetDialog(id);
       }
       writeToClient(line);
     });
