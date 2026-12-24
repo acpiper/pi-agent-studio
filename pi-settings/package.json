@@ -13,8 +13,8 @@
     "@vscode/codicons": "0.0.46-24"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
-    "vite": "^8.4.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4"
   }
 }

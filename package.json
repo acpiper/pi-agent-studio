@@ -59,8 +59,8 @@
     "jsdom": "^31.3.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
-    "rolldown": "^1.5.0",
-    "typebox": "1.4.9",
+    "rolldown": "^1.5.1",
+    "typebox": "1.4.10",
     "vitest": "^5.1.2"
   },
   "l10n": "./l10n",
