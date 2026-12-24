@@ -12,15 +12,15 @@
   "dependencies": {
     "@vscode/codicons": "0.0.46-24",
     "katex": "^0.19.1",
-    "markdown-it": "^15.0.3",
-    "mermaid": "^12.4.1"
+    "markdown-it": "^15.1.1",
+    "mermaid": "^13.0.0"
   },
   "devDependencies": {
     "@lobehub/icons": "^6.21.0",
     "@types/katex": "^0.16.8",
     "@types/markdown-it": "^14.2.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
     "vite-plugin-singlefile": "^2.3.4"
   }
 }
