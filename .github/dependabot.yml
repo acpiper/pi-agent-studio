@@ -12,9 +12,13 @@ updates:
   - package-ecosystem: "npm" # See documentation for possible values
     directory: "/" # Location of package manifests
     multi-ecosystem-group: "all-dependencies"
+    patterns:
+      - "*"
     ignore:
       # Must match engines.vscode; vsce fails when @types/vscode is newer.
       - dependency-name: "@types/vscode"
   - package-ecosystem: "github-actions"
     directory: "/"
     multi-ecosystem-group: "all-dependencies"
+    patterns:
+      - "*"
