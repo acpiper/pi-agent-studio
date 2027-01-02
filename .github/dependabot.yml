@@ -4,19 +4,17 @@
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 
 version: 2
+multi-ecosystem-groups:
+  all-dependencies:
+    schedule:
+      interval: "weekly"
 updates:
   - package-ecosystem: "npm" # See documentation for possible values
     directory: "/" # Location of package manifests
-    schedule:
-      interval: "weekly"
-    groups:
-      npm-all:
-        patterns:
-          - "*"
+    multi-ecosystem-group: "all-dependencies"
     ignore:
       # Must match engines.vscode; vsce fails when @types/vscode is newer.
       - dependency-name: "@types/vscode"
   - package-ecosystem: "github-actions"
     directory: "/"
-    schedule:
-      interval: "weekly"
+    multi-ecosystem-group: "all-dependencies"
