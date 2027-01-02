@@ -2,6 +2,10 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [2.0.3] - 2027-01-02
+
+- **VS Code floor**: the minimum VS Code version is raised from `^1.100.0` to `^1.125.0`, the newest release that is at least 6 months old. `@types/vscode` is pinned to `1.125.0`.
+
 ## [2.0.2] - 2026-12-23
 
 - **Recover a chat that hangs in "running"**: when Stop gets no answer from pi within 10 seconds, the chat now asks whether to restart pi. A restart keeps the conversation (it reopens the session) and loses the current turn. A failed Stop shows an error instead of failing silently.
