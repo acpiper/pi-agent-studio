@@ -2,6 +2,10 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
+## [2.0.3] - 2027-01-02
+
+- **Group Dependabot updates together**: npm and GitHub Actions version updates now share one weekly multi-ecosystem pull request.
+
 ## [2.0.2] - 2026-12-23
 
 - **Recover a chat that hangs in "running"**: when Stop gets no answer from pi within 10 seconds, the chat now asks whether to restart pi. A restart keeps the conversation (it reopens the session) and loses the current turn. A failed Stop shows an error instead of failing silently.
