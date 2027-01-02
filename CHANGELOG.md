@@ -2,9 +2,17 @@
 
 All notable changes to **Pi Agent Studio** are documented in this file.
 
-## [2.0.3] - 2027-01-02
+## [2.0.5] - 2027-01-02
 
 - **VS Code floor**: the minimum VS Code version is raised from `^1.100.0` to `^1.125.0`, the newest release that is at least 6 months old. `@types/vscode` is pinned to `1.125.0`.
+
+## [2.0.4] - 2027-01-02
+
+- **Fix Dependabot group validation**: add required wildcard patterns to npm and GitHub Actions update entries.
+
+## [2.0.3] - 2027-01-02
+
+- **Group Dependabot updates together**: npm and GitHub Actions version updates now share one weekly multi-ecosystem pull request.
 
 ## [2.0.2] - 2026-12-23
 
