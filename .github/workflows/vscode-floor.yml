@@ -15,7 +15,7 @@ jobs:
         with:
           token: ${{ secrets.VSCODE_FLOOR_TOKEN }}
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
 
       - uses: actions/setup-node@v6
         with:
