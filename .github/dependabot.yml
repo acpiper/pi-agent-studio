@@ -16,3 +16,7 @@ updates:
     ignore:
       # Must match engines.vscode; vsce fails when @types/vscode is newer.
       - dependency-name: "@types/vscode"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
